@@ -326,8 +326,7 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                     }
                 });
             });
-        },
-    );
+        });
 }
 
 /// The Combine files tab, when it is open: after the document tabs in reading order (drawn first
@@ -967,7 +966,8 @@ fn document_view_toolbar(app: &mut PdfCraftApp, ui: &mut egui::Ui, max_width: f3
                     })
                     .and_then(|result| result.inner);
             });
-        });
+        },
+    );
 
     if let Some(command) = page_display {
         app.execute(command);
