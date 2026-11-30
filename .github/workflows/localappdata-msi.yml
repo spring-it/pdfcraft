@@ -1,9 +1,10 @@
-name: Package v1.0.3 沃飞翼览 PDF (upstream v0.22.0 integration)
+name: Package Windows LocalAppData MSI
 
 on:
   push:
     branches:
       - v1.0.3-develop
+      - v1.0.4-develop
   workflow_dispatch:
 
 permissions:
