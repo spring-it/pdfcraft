@@ -326,7 +326,8 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                     }
                 });
             });
-        });
+        },
+    );
 }
 
 /// The Combine files tab, when it is open: after the document tabs in reading order (drawn first
@@ -839,12 +840,9 @@ fn document_view_toolbar(app: &mut PdfCraftApp, ui: &mut egui::Ui, max_width: f3
     ui.painter().vline(ui.cursor().left(), ui.max_rect().y_range().shrink(10.0), Stroke::new(1.0, t.divider));
     ui.add_space(6.0);
 
-    egui::ScrollArea::horizontal()
-        .id_salt("document-view-toolbar")
-        .max_width(max_width)
-        .max_height(34.0)
-        .auto_shrink([false, false])
-        .show(ui, |ui| {
+    egui::ScrollArea::horizontal().id_salt("document-view-toolbar").max_width(max_width).max_height(34.0).auto_shrink([false, false]).show(
+        ui,
+        |ui| {
             ui.set_height(34.0);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
@@ -894,7 +892,9 @@ fn document_view_toolbar(app: &mut PdfCraftApp, ui: &mut egui::Ui, max_width: f3
                 }
 
                 ui.separator();
-                if icons::button(ui, "zoom-out", 28.0, false, &crate::commands::key_tip(ui.ctx(), tl!("Zoom out ({key})"), crate::commands::ZOOM_OUT)).clicked() {
+                if icons::button(ui, "zoom-out", 28.0, false, &crate::commands::key_tip(ui.ctx(), tl!("Zoom out ({key})"), crate::commands::ZOOM_OUT))
+                    .clicked()
+                {
                     view.zoom_step(false);
                 }
                 let zoom_id = egui::Id::unique("zoom-input");
@@ -907,8 +907,7 @@ fn document_view_toolbar(app: &mut PdfCraftApp, ui: &mut egui::Ui, max_width: f3
                     .text_color(t.text)
                     .frame(egui::Frame::NONE)
                     .margin(TOOLBAR_FIELD_MARGIN);
-                let response = toolbar_field(ui, &t, edit, TOOLBAR_ZOOM_FIELD_SIZE)
-                    .on_hover_text(tl!("Zoom — type a percentage and press Enter"));
+                let response = toolbar_field(ui, &t, edit, TOOLBAR_ZOOM_FIELD_SIZE).on_hover_text(tl!("Zoom — type a percentage and press Enter"));
                 ui.ctx().accesskit_node_builder(zoom_id, |node| node.set_label(tl!("Zoom")));
                 if response.gained_focus() {
                     let mut state = egui::TextEdit::load_state(ui.ctx(), zoom_id).unwrap_or_default();
@@ -927,7 +926,9 @@ fn document_view_toolbar(app: &mut PdfCraftApp, ui: &mut egui::Ui, max_width: f3
                         view.set_zoom(zoom);
                     }
                 }
-                if icons::button(ui, "zoom-in", 28.0, false, &crate::commands::key_tip(ui.ctx(), tl!("Zoom in ({key})"), crate::commands::ZOOM_IN)).clicked() {
+                if icons::button(ui, "zoom-in", 28.0, false, &crate::commands::key_tip(ui.ctx(), tl!("Zoom in ({key})"), crate::commands::ZOOM_IN))
+                    .clicked()
+                {
                     view.zoom_step(true);
                 }
 
@@ -946,7 +947,15 @@ fn document_view_toolbar(app: &mut PdfCraftApp, ui: &mut egui::Ui, max_width: f3
                     view.fit = if view.fit == Fit::Width { Fit::Page } else { Fit::Width };
                     view.goto = Some((view.current, 0.0));
                 }
-                if icons::button(ui, "rotate-cw", 28.0, false, &crate::commands::key_tip(ui.ctx(), tl!("Rotate view clockwise ({key})"), crate::commands::ROTATE_CW)).clicked() {
+                if icons::button(
+                    ui,
+                    "rotate-cw",
+                    28.0,
+                    false,
+                    &crate::commands::key_tip(ui.ctx(), tl!("Rotate view clockwise ({key})"), crate::commands::ROTATE_CW),
+                )
+                .clicked()
+                {
                     view.rotate_view(true);
                 }
                 let tip = crate::i18n::fmt(tl!("Page display: {layout}"), &[("layout", tl!(view.layout.label()))]);
