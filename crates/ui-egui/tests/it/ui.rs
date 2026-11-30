@@ -2059,14 +2059,13 @@ fn the_edit_panel_keeps_the_add_update_remove_menu() {
     assert_eq!(h.state().dialog, Some(pdfcraft_ui_egui::Dialog::Marks(pdfcraft_engine::MarkKind::Watermark)));
 }
 
-/// #3282: in a short window the rail's panel buttons scroll above the page navigation instead of
-/// being drawn under the page number field.
+/// In a short window the navigation items scroll inside the rail while page navigation stays in the top toolbar.
 #[test]
-fn short_window_rail_buttons_scroll_clear_of_page_navigation() {
+fn short_window_rail_buttons_scroll_without_moving_top_navigation() {
     use pdfcraft_ui_egui::side_panels::ToolsSide;
 
     for side in [ToolsSide::Right, ToolsSide::Left] {
-        let (width, height) = (1000.0, 560.0);
+        let (width, height) = (1000.0, 400.0);
         let mut h = Harness::builder().with_size(egui::vec2(width, height)).build_eframe(move |_cc| {
             let mut app = PdfCraftApp::new();
             app.set_option("language", "en").unwrap();
@@ -2082,17 +2081,20 @@ fn short_window_rail_buttons_scroll_clear_of_page_navigation() {
         let rail = |h: &Harness<'static, PdfCraftApp>, label: &str| {
             h.query_all_by_label(label).map(|n| n.rect()).find(|r| in_rail(*r)).unwrap_or_else(|| panic!("{label} in the rail"))
         };
-        let page = h.get(By::new().role(egui::accesskit::Role::TextInput).value("1")).rect();
-        assert!(in_rail(page) && page.bottom() <= height, "page field {page:?} in the rail");
+        let page = h.get_by_label("Current page").rect();
+        let first = rail(&h, "Comments");
+        let tags_before = rail(&h, "Tags");
+        assert!(page.bottom() <= first.top(), "top toolbar page field {page:?} stays above the rail items {first:?}");
+        assert!(tags_before.top() >= first.top(), "Tags {tags_before:?} follows Comments {first:?}");
+
         let dock_label = match side {
             ToolsSide::Right => "Dock navigation rail on Left",
             ToolsSide::Left => "Dock navigation rail on Right",
         };
         let dock = rail(&h, dock_label);
-        assert!(dock.top() >= page.bottom() && dock.bottom() <= height, "dock button {dock:?} stays below navigation and inside the window");
-        assert!(rail(&h, "Comments").bottom() <= page.top(), "the first button sits above the page field");
-        assert!(rail(&h, "Tags").top() >= page.top(), "the window is short enough that the buttons must scroll");
-        let first = rail(&h, "Comments");
+        assert!(dock.bottom() <= height, "dock button {dock:?} stays inside the window");
+        assert!(dock.top() > first.top(), "dock button {dock:?} stays at the bottom of the rail");
+
         let over = first.center();
         h.event(egui::Event::PointerMoved(over));
         for _ in 0..8 {
@@ -2106,9 +2108,10 @@ fn short_window_rail_buttons_scroll_clear_of_page_navigation() {
             h.run_steps(4);
         }
         let tags = rail(&h, "Tags");
-        assert!(tags.top() >= first.top(), "Tags {tags:?} is fully visible in the scrolling area");
-        assert!(tags.bottom() <= page.top(), "Tags {tags:?} scrolls into view above the page field {page:?}");
-        assert_eq!(h.get(By::new().role(egui::accesskit::Role::TextInput).value("1")).rect(), page, "navigation stays put");
+        assert!(tags.top() < tags_before.top(), "Tags {tags:?} scrolls up from {tags_before:?}");
+        assert!(tags.top() >= first.top(), "Tags {tags:?} stays within the rail's scrolling area");
+        assert!(tags.bottom() <= dock.top(), "Tags {tags:?} scrolls into view above the fixed dock button {dock:?}");
+        assert_eq!(h.get_by_label("Current page").rect(), page, "rail scrolling does not move top navigation");
     }
 }
 
