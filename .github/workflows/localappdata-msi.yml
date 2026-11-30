@@ -159,7 +159,11 @@ jobs:
             if ($line.Trim().StartsWith('[')) { $inWorkspacePackage = $false }
             if ($inWorkspacePackage -and $line -match '^version = "([^"]+)"') { $version = $Matches[1]; break }
           }
-          if (-not $version -or $version -notmatch '^\d+\.\d+\.\d+        shell: pwsh
+          if (-not $version -or $version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Invalid workspace package version' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Build per-user MSI
+        shell: pwsh
         run: |
           & .\packaging\windows\package-local.ps1 -Arch ${{ matrix.arch }} -LocalAppDataMsi
 
