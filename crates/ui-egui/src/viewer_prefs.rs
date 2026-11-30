@@ -15,7 +15,7 @@ pub const TOGGLE: &str = "view.toggle_interface";
 /// Which parts of the interface are hidden in a document's tab.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct HiddenInterface {
-    /// The mode bar's tools: the mode tabs, Save, Print, Properties and the command search, and
+    /// The top toolbar's mode tabs, page and zoom controls, Save, Print, Properties and command search, and
     /// the floating quick-action bar (`HideToolbar`).
     pub toolbar: bool,
     /// The menu bar (`HideMenubar`).
