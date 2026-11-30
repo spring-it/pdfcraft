@@ -225,25 +225,27 @@ pub fn script_outline(text: &str) -> ScriptOutline {
     if text.chars().take(MAX_SIGNATURE_CHARS + 1).count() > MAX_SIGNATURE_CHARS {
         return ScriptOutline::default();
     }
-    if text.chars().any(crate::cjk_document::is_cjk) && let Ok(clusters) = crate::shape_cjk(text) {
-            let mut outline = ScriptOutline::default();
-            let mut points = 0usize;
-            for cluster in clusters {
-                for (id, [dx, dy]) in cluster.glyphs {
-                    let Ok(g) = crate::shaped_glyph(cluster.script, id) else { return ScriptOutline::default() };
-                    for contour in g.contours {
-                        points = points.saturating_add(contour.len());
-                        if points > 262_144 {
-                            return ScriptOutline::default();
-                        }
-                        outline.contours.push(contour.into_iter().map(|[x, y]| [x + outline.width + dx, y + dy]).collect());
+    if text.chars().any(crate::cjk_document::is_cjk)
+        && let Ok(clusters) = crate::shape_cjk(text)
+    {
+        let mut outline = ScriptOutline::default();
+        let mut points = 0usize;
+        for cluster in clusters {
+            for (id, [dx, dy]) in cluster.glyphs {
+                let Ok(g) = crate::shaped_glyph(cluster.script, id) else { return ScriptOutline::default() };
+                for contour in g.contours {
+                    points = points.saturating_add(contour.len());
+                    if points > 262_144 {
+                        return ScriptOutline::default();
                     }
-                    outline.ascent = outline.ascent.max(g.bbox[3] + dy);
-                    outline.descent = outline.descent.min(g.bbox[1] + dy);
+                    outline.contours.push(contour.into_iter().map(|[x, y]| [x + outline.width + dx, y + dy]).collect());
                 }
-                outline.width += cluster.advance;
+                outline.ascent = outline.ascent.max(g.bbox[3] + dy);
+                outline.descent = outline.descent.min(g.bbox[1] + dy);
             }
-            return outline;
+            outline.width += cluster.advance;
+        }
+        return outline;
     }
     let Ok(font) = FontRef::new(FONT) else { return ScriptOutline::default() };
     let loc = LocationRef::default();
