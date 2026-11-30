@@ -983,28 +983,6 @@ fn toolbar_field(ui: &mut egui::Ui, t: &Tokens, edit: egui::TextEdit<'_>, size: 
         .inner
 }
 
-/// The size of the rail's page and zoom fields: wide enough for "6400%", the largest zoom, in the
-/// 12 pt font, and inside the 45 pt the rail leaves.
-const RAIL_FIELD_SIZE: [f32; 2] = [42.0, 22.0];
-/// Padding inside the rail's page and zoom fields.
-const RAIL_FIELD_MARGIN: egui::Vec2 = egui::vec2(1.0, 4.0);
-
-/// A field the rail can type in: boxed, and the same size whatever it holds, so the page and zoom
-/// fields match and fit the rail's width. Sized outright: a text field is at least a control wide.
-fn rail_field(ui: &mut egui::Ui, t: &Tokens, edit: egui::TextEdit<'_>) -> egui::Response {
-    egui::Frame::NONE
-        .fill(t.field)
-        .stroke(Stroke::new(1.0, t.border))
-        .corner_radius(CornerRadius::same(5))
-        .show(ui, |ui| {
-            ui.spacing_mut().interact_size.x = 0.0;
-            ui.add_sized(RAIL_FIELD_SIZE, edit)
-        })
-        .inner
-}
-
-/// Draw the right tool rail with page navigation, history, zoom, rotation and page-display controls for the
-/// active view.
 /// Draw the right navigation rail for switching document side panels.
 pub fn right_rail(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     let t = Tokens::get(ui.ctx());
