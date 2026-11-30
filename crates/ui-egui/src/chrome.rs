@@ -1078,8 +1078,7 @@ fn page_display_menu(ui: &mut egui::Ui, view: &DocView) -> Option<&'static str> 
     picked
 }
 
-/// The toolbar's view menu: zoom changes
-/// apply at once; the command a click asks for is returned for the caller to run.
+/// The toolbar's view menu. Zoom changes apply at once; the command a click asks for is returned for the caller to run.
 fn toolbar_view_menu(ui: &mut egui::Ui, view: &mut DocView) -> Option<&'static str> {
     let mut picked = None;
     for (id, label) in [("view.fit_width_scrolling", "Fit to width scrolling"), ("view.fit_one_page", "Fit one full page")] {
