@@ -225,8 +225,7 @@ pub fn script_outline(text: &str) -> ScriptOutline {
     if text.chars().take(MAX_SIGNATURE_CHARS + 1).count() > MAX_SIGNATURE_CHARS {
         return ScriptOutline::default();
     }
-    if text.chars().any(crate::cjk_document::is_cjk) {
-        if let Ok(clusters) = crate::shape_cjk(text) {
+    if text.chars().any(crate::cjk_document::is_cjk) && let Ok(clusters) = crate::shape_cjk(text) {
             let mut outline = ScriptOutline::default();
             let mut points = 0usize;
             for cluster in clusters {
@@ -245,7 +244,6 @@ pub fn script_outline(text: &str) -> ScriptOutline {
                 outline.width += cluster.advance;
             }
             return outline;
-        }
     }
     let Ok(font) = FontRef::new(FONT) else { return ScriptOutline::default() };
     let loc = LocationRef::default();
