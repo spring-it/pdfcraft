@@ -94,7 +94,12 @@ fn add_header_footer_in_place(doc: &mut Document, pages: &[usize], hf: &HeaderFo
                 let expanded = expand(t, number, count, bates, cx);
                 for line in expanded.lines() {
                     if let Some(face) = &hf.local_face {
-                        fallback_lines.extend(header_font_runs(face, line).into_iter().filter_map(|(covered, s)| (!covered).then(|| s.to_owned())));
+                        fallback_lines.extend(
+                            header_font_runs(face, line)
+                                .into_iter()
+                                .filter(|(covered, _)| !*covered)
+                                .map(|(_, s)| s.to_owned()),
+                        );
                     } else {
                         fallback_lines.insert(line.to_owned());
                     }
