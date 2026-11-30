@@ -107,7 +107,10 @@ pub fn display_faces(bytes: &[u8], max_faces: u32) -> Vec<DisplayFace> {
 
 /// Bound and validate a face's sfnt records. TTC table offsets are relative to the collection,
 /// not to the individual face header. The standalone font gets new offsets.
-fn directory(bytes: &[u8], index: u32) -> Option<(&[u8], Vec<([u8; 4], [u8; 4], &[u8])>)> {
+type SfntRecord<'a> = ([u8; 4], [u8; 4], &'a [u8]);
+type SfntDirectory<'a> = (&'a [u8], Vec<SfntRecord<'a>>);
+
+fn directory(bytes: &[u8], index: u32) -> Option<SfntDirectory<'_>> {
     const MAX: usize = 16 << 20;
     let read = |i: usize| Some(u32::from_be_bytes(bytes.get(i..i.checked_add(4)?)?.try_into().ok()?) as usize);
     let off = if bytes.starts_with(b"ttcf") {
@@ -132,9 +135,14 @@ fn directory(bytes: &[u8], index: u32) -> Option<(&[u8], Vec<([u8; 4], [u8; 4], 
     let end = start.checked_add(count.checked_mul(16)?)?;
     let mut size = 12 + count * 16;
     let mut records = Vec::with_capacity(count);
-    for (i, row) in bytes.get(start..end)?.chunks_exact(16).enumerate() {
+    let table_records = bytes.get(start..end)?;
+    let (rows, remainder) = table_records.as_chunks::<16>();
+    if !remainder.is_empty() {
+        return None;
+    }
+    for (i, row) in rows.iter().enumerate() {
         let tag: [u8; 4] = row[..4].try_into().ok()?;
-        let checksum = row[4..8].try_into().ok()?;
+        let checksum: [u8; 4] = row[4..8].try_into().ok()?;
         if records.iter().any(|(t, _, _)| *t == tag) {
             return None;
         }
@@ -189,7 +197,11 @@ pub fn standalone_face(bytes: Vec<u8>, index: u32) -> Result<Vec<u8>, String> {
         }
     }
     let head = head.ok_or("missing collection font header")?;
-    let sum = result.chunks_exact(4).fold(0u32, |s, w| s.wrapping_add(u32::from_be_bytes(w.try_into().expect("four bytes"))));
+    let (words, remainder) = result.as_chunks::<4>();
+    if !remainder.is_empty() {
+        return Err("the standalone font checksum is not word-aligned".into());
+    }
+    let sum = words.iter().fold(0u32, |s, word| s.wrapping_add(u32::from_be_bytes(*word)));
     let adjustment = 0xB1B0AFBAu32.wrapping_sub(sum);
     result[head..head + 4].copy_from_slice(&adjustment.to_be_bytes());
     FontRef::new(&result).map_err(|e| e.to_string())?;
