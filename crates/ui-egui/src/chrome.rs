@@ -884,7 +884,7 @@ fn document_view_toolbar(app: &mut PdfCraftApp, ui: &mut egui::Ui, max_width: f3
                 }
                 let shown = if view.current < page_count { view.current + 1 } else { page_count };
                 let of = crate::i18n::fmt(tl!("Page {p} of {n}"), &[("p", &shown.to_string()), ("n", &page_count.to_string())]);
-                ui.label(egui::RichText::new("/").font(font).color(t.text_muted));
+                ui.label(egui::RichText::new("/").font(font.clone()).color(t.text_muted));
                 ui.label(egui::RichText::new(position).font(font).color(t.text_muted)).on_hover_text(of);
                 if icons::button(ui, "chevron-down", 28.0, false, tl!("Next page")).clicked() {
                     view.step_page(true);
