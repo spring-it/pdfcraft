@@ -148,6 +148,36 @@ jobs:
           cargo test --locked --target ${{ matrix.target }} -p pdfcraft-ui-egui --all-targets
           if ($LASTEXITCODE -ne 0) { throw 'UI, watermark dialog, branding and integration regression suite failed' }
 
+      - name: Read workspace package version
+        id: version
+        shell: pwsh
+        run: |
+          $inWorkspacePackage = $false
+          $version = $null
+          foreach ($line in Get-Content Cargo.toml) {
+            if ($line.Trim() -eq '[workspace.package]') { $inWorkspacePackage = $true; continue }
+            if ($line.Trim().StartsWith('[')) { $inWorkspacePackage = $false }
+            if ($inWorkspacePackage -and $line -match '^version = "([^"]+)"') { $version = $Matches[1]; break }
+          }
+          if (-not $version -or $version -notmatch '^\d+\.\d+\.\d+        shell: pwsh
+        run: |
+          & .\packaging\windows\package-local.ps1 -Arch ${{ matrix.arch }} -LocalAppDataMsi
+
+      - name: Verify noninteractive install and uninstall
+        shell: pwsh
+        run: |
+          $msi = Get-Item "dist/release/pdfcraft-${{ steps.version.outputs.version }}-windows-${{ matrix.arch }}-localappdata.msi"
+          & .\packaging\windows\test-local-install.ps1 -Path $msi.FullName
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: local-msi-${{ matrix.arch }}
+          path: dist/release/pdfcraft-${{ steps.version.outputs.version }}-windows-${{ matrix.arch }}-localappdata.msi
+          if-no-files-found: error
+          retention-days: 30
+) { throw 'Invalid workspace package version' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
       - name: Build per-user MSI
         shell: pwsh
         run: |
@@ -156,12 +186,12 @@ jobs:
       - name: Verify noninteractive install and uninstall
         shell: pwsh
         run: |
-          $msi = Get-Item "dist/release/pdfcraft-1.0.3-windows-${{ matrix.arch }}-localappdata.msi"
+          $msi = Get-Item "dist/release/pdfcraft-${{ steps.version.outputs.version }}-windows-${{ matrix.arch }}-localappdata.msi"
           & .\packaging\windows\test-local-install.ps1 -Path $msi.FullName
 
       - uses: actions/upload-artifact@v4
         with:
           name: local-msi-${{ matrix.arch }}
-          path: dist/release/pdfcraft-1.0.3-windows-${{ matrix.arch }}-localappdata.msi
+          path: dist/release/pdfcraft-${{ steps.version.outputs.version }}-windows-${{ matrix.arch }}-localappdata.msi
           if-no-files-found: error
           retention-days: 30
