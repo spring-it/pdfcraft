@@ -1693,23 +1693,23 @@ fn image_context_menu_requires_visible_body_even_when_the_frame_crosses_the_page
     }
 }
 
-/// The rail's page and zoom fields are the same size, and each sits wholly inside the rail, so
-/// neither box is cut off at the edge (the page box lost its right side once the rail's contents
-/// changed width).
+/// Page and zoom fields stay aligned in the top toolbar, above and separate from the navigation rail.
 #[test]
-fn rail_page_and_zoom_fields_match_and_fit_the_rail() {
+fn top_toolbar_page_and_zoom_fields_fit_above_the_navigation_rail() {
     let mut h = harness();
     h.run_steps(3);
-    // The rail is 49 pt wide at the window's right edge (1400 pt wide), inside a 1 pt border.
-    let (rail_left, rail_right) = (1400.0 - 49.0 + 1.0, 1400.0 - 1.0);
-    let rail = h.get_by_label("Bookmarks").rect();
+    let home = h.get_by_label("Home").rect();
+    let rail = h.get_by_label("Page thumbnails").rect();
     let (page, zoom) = (h.get_by_label("Current page").rect(), h.get_by_label("Zoom").rect());
-    assert_eq!((page.width(), page.height()), (zoom.width(), zoom.height()), "{page:?} vs {zoom:?}");
-    // The size `RAIL_FIELD_SIZE` sets: wide enough for "6400%", the largest zoom.
-    assert_eq!((page.width(), page.height()), (42.0, 22.0), "{page:?}");
+
+    assert_eq!((page.width(), page.height()), (46.0, 24.0), "{page:?}");
+    assert_eq!((zoom.width(), zoom.height()), (52.0, 24.0), "{zoom:?}");
+    assert_eq!(page.top(), zoom.top(), "page and zoom controls share a toolbar row");
+    assert_eq!(page.bottom(), zoom.bottom(), "page and zoom controls share a toolbar row");
+    assert!(page.top() >= home.bottom(), "{page:?} must be below the tab strip ({home:?})");
+    assert!(page.bottom() <= rail.top(), "{page:?} must be above the navigation rail ({rail:?})");
     for r in [page, zoom] {
-        assert!(r.left() >= rail_left && r.right() <= rail_right, "{r:?} is cut off by the rail ({rail_left}..{rail_right})");
-        assert!((r.center().x - rail.center().x).abs() < 1.0, "{r:?} is off the rail's centre ({rail:?})");
+        assert!(r.right() < rail.left(), "{r:?} must stay separate from the navigation rail ({rail:?})");
     }
 }
 
