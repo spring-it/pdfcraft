@@ -1,10 +1,10 @@
 name: CI
 
-# Quality gates for every push to main, the v1.0.2 release branches, and every pull request
+# Quality gates for main, active release-development branches, and every pull request
 # (`cargo xtask ci`), through the suite's shared gate workflow in craft-common-actions. Nightly fuzzing is in fuzz.yml.
 on:
   push:
-    branches: [main, v1.0.2-develop, upstream-v0.17.0-sync]
+    branches: [main, v1.0.2-develop, v1.0.4-develop, upstream-v0.17.0-sync]
   pull_request:
     # `labeled` so that adding `full-ci` to an open PR starts a run with Windows in it.
     types: [opened, synchronize, reopened, labeled]
