@@ -179,23 +179,3 @@ jobs:
           path: dist/release/pdfcraft-${{ steps.version.outputs.version }}-windows-${{ matrix.arch }}-localappdata.msi
           if-no-files-found: error
           retention-days: 30
-) { throw 'Invalid workspace package version' }
-          "version=$version" >> $env:GITHUB_OUTPUT
-
-      - name: Build per-user MSI
-        shell: pwsh
-        run: |
-          & .\packaging\windows\package-local.ps1 -Arch ${{ matrix.arch }} -LocalAppDataMsi
-
-      - name: Verify noninteractive install and uninstall
-        shell: pwsh
-        run: |
-          $msi = Get-Item "dist/release/pdfcraft-${{ steps.version.outputs.version }}-windows-${{ matrix.arch }}-localappdata.msi"
-          & .\packaging\windows\test-local-install.ps1 -Path $msi.FullName
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: local-msi-${{ matrix.arch }}
-          path: dist/release/pdfcraft-${{ steps.version.outputs.version }}-windows-${{ matrix.arch }}-localappdata.msi
-          if-no-files-found: error
-          retention-days: 30
