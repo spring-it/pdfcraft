@@ -260,7 +260,8 @@ fn page_gaps_comparison_harness() -> Harness<'static, PdfCraftApp> {
 fn page_gaps_comparison_menu_preserves_the_active_panes_choice() {
     use egui_kittest::kittest::Queryable;
     let mut h = page_gaps_comparison_harness();
-    h.get_by_label_contains("Page display").click();
+    let at = h.get_by_role_and_label(egui::accesskit::Role::Button, "Page display").rect().center();
+    crate::support::input::mouse_click(&mut h, at);
     h.run_steps(2);
     h.get_by_label("Show gaps between pages").click();
     h.run_steps(4);
@@ -308,7 +309,8 @@ fn page_gaps_menu_joins_pages_without_a_shadow_at_the_seam() {
     use egui_kittest::kittest::Queryable;
     let _gpu = gpu();
     let mut h = harness(&[("layout", "continuous"), ("zoom", "50"), ("theme", "light")]);
-    h.get_by_label_contains("Page display").click();
+    let at = h.get_by_role_and_label(egui::accesskit::Role::Button, "Page display").rect().center();
+    crate::support::input::mouse_click(&mut h, at);
     h.run_steps(3);
     h.get_by_label("Show gaps between pages").click();
     h.run_steps(4);
@@ -815,7 +817,8 @@ fn rail_page_display_menu_offers_acrobats_view_choices() {
     let mut h = harness(&[]);
     h.run_steps(4);
     let pick = |h: &mut Harness<'static, PdfCraftApp>, item: &str| {
-        h.get_by_role_and_label(egui::accesskit::Role::Button, "Page display").click();
+        let at = h.get_by_role_and_label(egui::accesskit::Role::Button, "Page display").rect().center();
+        crate::support::input::mouse_click(h, at);
         h.run_steps(3);
         h.get_by_label(item).click();
         h.run_steps(4);
@@ -2894,8 +2897,11 @@ fn full_screen_press_made_during_a_transition_opens_nothing_when_released() {
     h.event(egui::Event::PointerButton { pos: on_field, button: egui::PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE });
     h.run_steps(1);
     assert!(h.state().views[0].presenting_a_transition(), "pressed while the Wipe plays");
-    let frames = frames_until(&mut h, |a| !a.views[0].presenting_a_transition());
-    assert!(frames <= 4, "the Wipe ends within a click's time ({frames} frames of 0.1 s)");
+    let started = h.ctx.input(|i| i.time);
+    frames_until(&mut h, |a| !a.views[0].presenting_a_transition());
+    let held = h.ctx.input(|i| i.time) - started + 0.1;
+    let click_time = h.ctx.options(|o| o.input_options.max_click_duration);
+    assert!(held < click_time, "held {held:.2} s, within the actual {click_time:.2} s click limit");
     h.event(egui::Event::PointerButton { pos: on_field, button: egui::PointerButton::Primary, pressed: false, modifiers: Modifiers::NONE });
     h.run_steps(4);
     assert!(h.state().views[0].session.forms.focus.is_none(), "released on the field once page 2 is in: nothing opens");

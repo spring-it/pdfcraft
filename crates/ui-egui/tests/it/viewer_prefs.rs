@@ -149,10 +149,10 @@ fn each_preference_hides_its_own_part() {
     let h = harness(|_| {}, &["/ViewerPreferences << /HideToolbar false /HideMenubar false /HideWindowUI false >>"]);
     assert_eq!(shown(&h), (true, true, true));
     let with_bar = top(&h);
-    // With both the tools and the menu hidden, the mode bar goes and the document moves up.
+    // The mode controls disappear together; the page controls can still occupy the same row.
     let h = harness(|_| {}, &["/ViewerPreferences << /HideToolbar true /HideMenubar true >>"]);
     assert_eq!(shown(&h), (false, false, true));
-    assert!(top(&h) < with_bar, "{} against {with_bar}", top(&h));
+    assert_eq!(top(&h), with_bar, "the view controls still occupy one row");
 }
 
 #[test]

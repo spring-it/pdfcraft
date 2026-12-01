@@ -1323,7 +1323,7 @@ fn tab_and_window_show_the_document_title_when_asked() {
     }
     h.run_steps(2);
     // The edits are unsaved, so the title says so (#3640).
-    assert_eq!(h.state().window_title, "Quarterly report • — PdfCraft");
+    assert_eq!(h.state().window_title, "Quarterly report • — 沃飞翼览 PDF");
     tab(&h, "Quarterly report");
 }
 
@@ -1350,14 +1350,14 @@ fn the_window_title_marks_unsaved_changes_until_saved() {
     let files = Arc::new(ScriptedFiles::answering([Picked::Paths(vec![dir.0.join("b.pdf")])]));
     let mut h = harness_on(files, &Written::default());
     h.run_steps(2);
-    assert_eq!(h.state().window_title, "b.pdf — PdfCraft");
+    assert_eq!(h.state().window_title, "b.pdf — 沃飞翼览 PDF");
     {
         let s = h.state_mut();
         let id = s.views[s.active.unwrap()].id;
         s.session.apply(id, Edit::SetInfo { key: "Subject".into(), value: "Budget".into() }).unwrap();
     }
     h.run_steps(2);
-    assert_eq!(h.state().window_title, "b.pdf • — PdfCraft", "unsaved changes (#3640)");
+    assert_eq!(h.state().window_title, "b.pdf • — 沃飞翼览 PDF", "unsaved changes (#3640)");
     assert!(h.execute("file.save"));
     h.run_steps(2);
     let s = h.state();
@@ -1372,7 +1372,7 @@ fn the_window_title_marks_a_draft_that_is_not_applied_yet() {
     use pdfcraft_ui_egui::fill_sign::TypeBox;
     let mut h = harness();
     h.run_steps(2);
-    assert_eq!(h.state().window_title, "b.pdf — PdfCraft");
+    assert_eq!(h.state().window_title, "b.pdf — 沃飞翼览 PDF");
     let i = h.state().active.unwrap();
     h.state_mut().views[i].session.fill_text = Some(TypeBox {
         page: 0,
@@ -2551,10 +2551,10 @@ fn the_picture_menu_opens_link_properties_and_recognize_text_for_the_picture() {
     assert!(link.rect[2] > link.rect[0] && link.rect[3] > link.rect[1], "over the picture: {:?}", link.rect);
 
     let (_, mut h) = picture_menu();
-    h.get_by_label("Recognize Text…").click();
-    h.run_steps(3);
+    let at = h.get_by_label("Recognize Text…").rect().center();
+    crate::support::input::mouse_click(&mut h, at);
     let dialogs = h.state().dialogs.open_dialogs();
-    assert_eq!(dialogs.len(), 1);
+    assert_eq!(dialogs.len(), 1, "OCR should open: {:?}", crate::support::shown_notice(&h));
     assert!(dialogs[0].id == dialog_id("ocr.recognize"), "the host holds the Recognize Text dialog");
     let d = &h.state().ocr_draft;
     assert_eq!((format!("{:?}", d.pages), d.from, d.to), ("Range".to_string(), 1, 1));

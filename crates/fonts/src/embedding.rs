@@ -552,7 +552,7 @@ mod tests {
     fn explicit_font_choice_obeys_document_permissions_independently_of_the_open_catalog() {
         fn table_offset(bytes: &[u8], tag: &[u8; 4]) -> usize {
             let n = usize::from(u16::from_be_bytes(bytes[4..6].try_into().unwrap()));
-            let record = bytes[12..12 + n * 16].chunks_exact(16).find(|r| &r[..4] == tag).unwrap();
+            let record = bytes[12..12 + n * 16].as_chunks::<16>().0.iter().find(|r| &r[..4] == tag).unwrap();
             u32::from_be_bytes(record[8..12].try_into().unwrap()) as usize
         }
 
@@ -561,7 +561,7 @@ mod tests {
         let mut fixture = crate::INTER_REGULAR.to_vec();
         let name = table_offset(&fixture, b"name");
         let records = usize::from(u16::from_be_bytes(fixture[name + 2..name + 4].try_into().unwrap()));
-        for record in fixture[name + 6..][..records * 12].chunks_exact_mut(12) {
+        for record in fixture[name + 6..][..records * 12].as_chunks_mut::<12>().0 {
             if record[6..8] == [0, 13] {
                 record[6..8].copy_from_slice(&[1, 0]);
             }

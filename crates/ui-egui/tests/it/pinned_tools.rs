@@ -101,7 +101,8 @@ fn clicking_pinned_tool_card_selects_it() {
     // Pinned again, a click on the tile selects the tool.
     h.state_mut().pin_tool("redact");
     h.run_steps(3);
-    h.get_by_role_and_label(egui::accesskit::Role::ListBox, "Pinned Tools").get_by_label("Redact a PDF").click();
+    let at = h.get_by_role_and_label(egui::accesskit::Role::ListBox, "Pinned Tools").get_by_label("Redact a PDF").rect().center();
+    crate::support::input::mouse_click(&mut h, at);
     h.run_steps(3);
 
     // Redact tool panel is now active
@@ -112,7 +113,8 @@ fn clicking_pinned_tool_card_selects_it() {
 fn pin_tool_dialog_workflow() {
     let mut h = harness(|_| {});
     // Home's Pin a tool… opens it.
-    h.get_by_label("Pin a tool…").click();
+    let at = h.get_by_label("Pin a tool…").rect().center();
+    crate::support::input::mouse_click(&mut h, at);
     h.run_steps(3);
 
     // Modal is open (its heading carries the same name, so the dialog is found by its role).

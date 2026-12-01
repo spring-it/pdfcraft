@@ -168,8 +168,10 @@ fn page_and_zoom_fields_are_in_the_top_toolbar() {
 
     let page = h.get_by_role_and_label(Role::TextInput, "Current page").rect();
     let zoom = h.get_by_role_and_label(Role::SpinButton, "Zoom").rect();
-    assert!(page.top() >= 0.0 && page.bottom() < 100.0, "page field should be in the top toolbar: {page:?}");
-    assert!(zoom.top() >= 0.0 && zoom.bottom() < 100.0, "zoom field should be in the top toolbar: {zoom:?}");
+    let body_top = h.state().views[0].viewport_rect().top();
+    for (name, field) in [("page", page), ("zoom", zoom)] {
+        assert!(field.top() >= 0.0 && field.bottom() <= body_top + 1.0, "{name} field belongs above the document: {field:?}");
+    }
     assert!((page.center().y - zoom.center().y).abs() < 3.0, "page and zoom fields should share one toolbar row: {page:?}, {zoom:?}");
     assert!(page.left() < zoom.left(), "page controls should precede zoom controls: {page:?}, {zoom:?}");
 }

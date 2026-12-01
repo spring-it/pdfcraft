@@ -647,7 +647,10 @@ fn appearance_tab_restyles_the_field() {
     h.get_all_by_label("No color").nth(1).unwrap().click();
     h.run_steps(2);
     pick(&mut h, "Line Style:", "Dashed");
-    pick(&mut h, "Font:", "Courier");
+    let at = h.get_by_role_and_label(Role::Group, "Font:").get_by_role(Role::ComboBox).rect().center();
+    crate::support::input::mouse_click(&mut h, at);
+    let at = h.get_by_label("Courier").rect().center();
+    crate::support::input::mouse_click(&mut h, at);
     h.get_by_label("OK").click();
     h.run_steps(3);
     let s = h.state();

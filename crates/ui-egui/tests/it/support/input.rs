@@ -24,6 +24,15 @@ fn touch(phase: TouchPhase, pos: Pos2) -> Event {
     Event::Touch { device_id: TouchDeviceId(1), id: TouchId(1), phase, pos, force: None }
 }
 
+/// A mouse click as distinct move, press and release frames. Unlike an AccessKit action,
+/// it also exercises widgets whose popup or scrolling behavior observes the pointer.
+pub fn mouse_click<S>(h: &mut Harness<'_, S>, p: Pos2) {
+    one_frame(h, [Event::PointerMoved(p)]);
+    one_frame(h, [button(p, true)]);
+    one_frame(h, [button(p, false)]);
+    h.run_steps(2);
+}
+
 /// A finger tap at `p`, or a pen tap on Windows: the touch starts (touch, move, press in one
 /// frame), and a frame later it ends (touch, release, `PointerGone` in one frame).
 pub fn touch_tap<S>(h: &mut Harness<'_, S>, p: Pos2) {

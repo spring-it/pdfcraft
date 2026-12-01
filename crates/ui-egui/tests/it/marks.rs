@@ -247,7 +247,10 @@ fn watermark_and_background_dialogs() {
     let mut h = harness();
     h.execute("edit.watermark");
     h.steps(2);
-    assert!(ok_disabled(&h), "OK waits for text");
+    assert_eq!(fields(&h, MarkKind::Watermark).text("wm.text"), Some("内部资料"), "the fork supplies a Chinese default");
+    assert!(!ok_disabled(&h), "the pre-filled text is ready");
+    set_field(&mut h, MarkKind::Watermark, "wm.text", json!(""));
+    assert!(ok_disabled(&h), "clearing the default requires new text");
     h.get_by_label("Horizontal offset from centre");
     type_into(&mut h, WATERMARK_TEXT, "DRAFT");
     h.get_by_role_and_label(egui::accesskit::Role::Dialog, "Add Watermark").get_by_label("OK").click();
@@ -472,8 +475,7 @@ fn frame_shapes(h: &Rig) -> Vec<&egui::Shape> {
     shapes
 }
 
-/// The picture of the preview pane: the largest uploaded texture painted beside the pager (the small page picture
-/// stands at its left, as in production).
+/// The largest uploaded texture in the preview pane, which sits next to the pager.
 fn preview_picture(h: &Rig) -> Option<Picture> {
     let caption = h.query_by(is_pager)?;
     let row = caption.parent()?;
@@ -665,7 +667,14 @@ fn update_previews_the_page_without_the_marks_it_replaces() {
         &mut h,
         "edit.watermark",
         MarkKind::Watermark,
-        &[("wm.text", json!("OLD")), ("marks.wm.colour", json!([1.0, 0.0, 0.0])), ("wm.opacity", json!(100.0)), ("wm.rotation", json!(0.0))],
+        &[
+            ("wm.text", json!("OLD")),
+            ("marks.wm.colour", json!([1.0, 0.0, 0.0])),
+            ("wm.opacity", json!(100.0)),
+            ("wm.size", json!(72.0)),
+            ("wm.rotation", json!(0.0)),
+            ("wm.tile", json!(false)),
+        ],
     );
     apply(
         &mut h,

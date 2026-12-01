@@ -14,8 +14,8 @@ use craft::ui::contract::Show;
 use craft::ui::dialog::{DialogResult, dialog_id};
 use craft::ui::display::Text;
 use craft::ui::patterns::form_dialogs::{
-    DialogFields, FieldValue, HostedParamDialog, PagerStep, PagerUnit, PanePager, Param, ParamDialog, ParamKind, ParamLayout, ParamResult,
-    PreviewState, SharedOverlay,
+    DialogFields, FieldValue, HostedParamDialog, PagerStep, PagerUnit, PanePager, Param, ParamDialog, ParamKind, ParamResult, PreviewState,
+    SharedOverlay,
 };
 use craft::ui::primitives::ContentPainterCx;
 use craft::ui::primitives::textures::{TextureState, ThumbRequest, ThumbSource, ThumbnailOptions, Thumbnails};
@@ -1273,9 +1273,8 @@ impl PdfCraftApp {
                         Text::new(tl!("Replaces the existing one on those pages.")).show(ui);
                     }
                 });
-            if kind == MarkKind::Watermark {
-                dialog = dialog.layout(if form_ctx.content_rect().width() >= 900.0 { ParamLayout::Beside } else { ParamLayout::Stacked });
-            }
+            // Keep page navigation beside the compact preview, where the dialog's scroll
+            // container can reach it even when the watermark form has many fields.
             if let Some(reason) = &notes.reason {
                 dialog = dialog.ok_reason(reason.clone().into());
             }

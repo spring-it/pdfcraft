@@ -840,6 +840,7 @@ fn quitting_with_unsaved_changes_still_remembers_every_file() {
             app.open_path(f);
         })
     });
+    support::wait_until(&mut h, "opened files", |app| app.views.len() == 2);
     for tab in 0..2 {
         h.state_mut().active = Some(tab);
         h.state_mut().views[tab].select_pages(&[0]);
@@ -7976,9 +7977,9 @@ fn add_text_moves_no_paragraph_while_it_holds_a_draft_it_cant_draw() {
     let block = h.state().session.get(id).unwrap().text_blocks(0)[0].clone();
     let blank = point_on(&h, block.rect[0], block.rect[3] + 12.0);
     slipping_click(&mut h, blank, blank);
-    h.event(egui::Event::Text("Hello 世界".into()));
+    h.event(egui::Event::Text("Hello 😀".into()));
     h.run_steps(2);
-    assert_eq!(h.state().views[0].session.content.draft.as_ref().map(|d| d.text.as_str()), Some("Hello 世界"), "the draft holds the text");
+    assert_eq!(h.state().views[0].session.content.draft.as_ref().map(|d| d.text.as_str()), Some("Hello 😀"), "the draft holds the text");
     let rect = h.state().views[0].session.content.draft.as_ref().map(|d| d.rect).unwrap();
     let on_text = point_on(&h, (block.rect[0] + block.rect[2]) / 2.0, (block.rect[1] + block.rect[3]) / 2.0);
     h.hover_at(on_text);
@@ -7993,7 +7994,7 @@ fn add_text_moves_no_paragraph_while_it_holds_a_draft_it_cant_draw() {
     h.run_steps(3);
     assert_eq!(h.state().session.get(id).unwrap().text_blocks(0)[0].rect, block.rect, "the paragraph stays");
     let draft = h.state().views[0].session.content.draft.as_ref().map(|d| (d.text.clone(), d.rect));
-    assert_eq!(draft, Some(("Hello 世界".to_string(), rect)), "and the draft stays where it is typed");
+    assert_eq!(draft, Some(("Hello 😀".to_string(), rect)), "and the draft stays where it is typed");
 }
 
 /// With Edit text, a right-click on a comment over a picture opens the comment's menu, and the

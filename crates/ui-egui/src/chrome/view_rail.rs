@@ -16,15 +16,15 @@ use egui::Ui;
 use crate::PdfCraftApp;
 
 /// Shows page and zoom controls across the top of the active document.
-pub(super) fn show_toolbar(app: &mut PdfCraftApp, ui: &mut Ui) {
-    let Some((index, id)) = app.active_ids() else { return };
-    let Some(doc) = app.session.get(id) else { return };
+pub(super) fn show_toolbar(app: &mut PdfCraftApp, ui: &mut Ui) -> Option<egui::Response> {
+    let (index, id) = app.active_ids()?;
+    let doc = app.session.get(id)?;
     let page_count = doc.info.pages.len();
     let labels: Vec<String> = doc.info.pages.iter().map(|p| p.label.clone()).collect();
-    let Some(view) = app.views.get_mut(index) else { return };
+    let view = app.views.get_mut(index)?;
     let current = view.current();
     // Without a current page there is nothing to view or zoom.
-    let Some(page) = doc.info.pages.get(current) else { return };
+    let page = doc.info.pages.get(current)?;
     let page_size = Size::new(f64::from(page.width.max(1.0)), f64::from(page.height.max(1.0)));
 
     let field_size = {
@@ -83,10 +83,14 @@ pub(super) fn show_toolbar(app: &mut PdfCraftApp, ui: &mut Ui) {
     IconButton::command(IconId::new("maximize_2"), "view.fit_toggle").show(ui);
     IconButton::command(IconId::new("rotate_cw"), "view.rotate.cw").show(ui);
 
-    // The rows' marks come from the commands' checked state (the catalog), not from here.
     let display_icon = if view.view.display == PageDisplay::Single { "file-text" } else { "columns-2" };
-    let display = IconButton::new(IconId::new(display_icon)).label("Page display").popup(PopupKind::Menu).show(ui);
-    Menu::new("Page display").opened_by(&display.response, Trigger::Press).show(ui, |ui, _| {
+    Some(IconButton::new(IconId::new(display_icon)).label(tl!("Page display")).popup(PopupKind::Menu).show(ui).response)
+}
+
+/// The menu is attached to the top slot, outside the scrolling content's clip and scope.
+pub(super) fn show_page_display_menu(ui: &mut Ui, opener: &egui::Response) {
+    // The rows' marks come from the commands' checked state (the catalog).
+    Menu::new(tl!("Page display")).opened_by(opener, Trigger::Press).show(ui, |ui, _| {
         for command in [
             "view.layout.single",
             "view.layout.two_up",

@@ -42,13 +42,22 @@ pub(crate) fn shell(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
         .title_follows_lights(true)
         .title_bar(|ui, _, app: &mut PdfCraftApp| title_bar(app, ui))
         .top(Slot::new("modes").visible(modes_visible || (window_ui && app.active.is_some())), |ui, _, app: &mut PdfCraftApp| {
-            if modes_visible {
-                mode_bar::show(app, ui);
-            }
-            if window_ui && !hidden.toolbar && app.active.is_some() {
-                egui::ScrollArea::horizontal().id_salt("document-view-toolbar").auto_shrink([false, true]).show(ui, |ui| {
-                    ui.horizontal(|ui| view_rail::show_toolbar(app, ui));
+            let show_page_controls = window_ui && app.active.is_some();
+            if modes_visible && show_page_controls {
+                let width = ui.available_width();
+                // Keep a single chrome row. The view buttons scroll in their own region on small
+                // windows, so rearranging the toolbar does not change the page viewport.
+                let modes_width = (width * 0.55).max(width - 610.0);
+                ui.horizontal(|ui| {
+                    ui.allocate_ui_with_layout(egui::vec2(modes_width, ui.available_height()), egui::Layout::top_down(egui::Align::Min), |ui| {
+                        mode_bar::show(app, ui)
+                    });
+                    document_toolbar(app, ui);
                 });
+            } else if modes_visible {
+                mode_bar::show(app, ui);
+            } else if show_page_controls {
+                document_toolbar(app, ui);
             }
         })
         .start(
@@ -62,6 +71,17 @@ pub(crate) fn shell(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
         .show(ui, app);
     // PLAN: assumed `set_screen_mode(&mut self, ScreenMode)` (pdf-shell-w8)
     app.set_screen_mode(out.screen_mode);
+}
+
+fn document_toolbar(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
+    let opener = egui::ScrollArea::horizontal()
+        .id_salt("document-view-controls")
+        .auto_shrink([false, true])
+        .show(ui, |ui| ui.horizontal(|ui| view_rail::show_toolbar(app, ui)).inner)
+        .inner;
+    if let Some(opener) = opener {
+        view_rail::show_page_display_menu(ui, &opener);
+    }
 }
 
 /// The dock, under the veil that shows files held over the window. Files dropped on the window open as

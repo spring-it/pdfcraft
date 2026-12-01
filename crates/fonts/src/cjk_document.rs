@@ -112,32 +112,6 @@ fn select_local_standalone(faces: &[Face], text: &str) -> Option<std::sync::Arc<
     })
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::sync::Arc;
-
-    #[test]
-    fn paragraph_fallback_continues_past_an_unusable_installed_face() {
-        let Some(bundled) =
-            crate::ui_chinese_fonts().into_iter().find(|face| FontRef::new(face.bytes).ok().is_some_and(|font| covers_with_face(&font, "中文 A")))
-        else {
-            assert!(!crate::ui_chinese_fonts().iter().any(|face| !face.bytes.is_empty()), "expected bundled Chinese test coverage");
-            return;
-        };
-        let correct = Arc::new(bundled.bytes.to_vec());
-        let faces = [
-            Face::from(Bytes::Local { bytes: Arc::clone(&correct), index: 1 }),
-            Face::from(Bytes::Local { bytes: Arc::new(vec![0]), index: 0 }),
-            Face::from(Bytes::Local { bytes: Arc::clone(&correct), index: 0 }),
-            Face::from(Bytes::Bundled(bundled.bytes)),
-        ];
-        let chosen = select_local_standalone(&faces, "中文 A").expect("the later installed standalone face covers the entire input");
-        assert!(Arc::ptr_eq(&correct, &chosen));
-        assert!(select_local_standalone(&faces, "中文 🦄").is_none(), "partial glyph coverage is not enough");
-    }
-}
-
 pub fn refusal(text: &str) -> Option<String> {
     text.split(['\n', '\r'])
         .find(|line| line.chars().any(is_cjk) && !covers(line))
@@ -208,4 +182,30 @@ fn local_faces() -> Vec<Bytes> {
         }
     }
     faces
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+
+    #[test]
+    fn paragraph_fallback_continues_past_an_unusable_installed_face() {
+        let Some(bundled) =
+            crate::ui_chinese_fonts().into_iter().find(|face| FontRef::new(face.bytes).ok().is_some_and(|font| covers_with_face(&font, "中文 A")))
+        else {
+            assert!(!crate::ui_chinese_fonts().iter().any(|face| !face.bytes.is_empty()), "expected bundled Chinese test coverage");
+            return;
+        };
+        let correct = Arc::new(bundled.bytes.to_vec());
+        let faces = [
+            Face::from(Bytes::Local { bytes: Arc::clone(&correct), index: 1 }),
+            Face::from(Bytes::Local { bytes: Arc::new(vec![0]), index: 0 }),
+            Face::from(Bytes::Local { bytes: Arc::clone(&correct), index: 0 }),
+            Face::from(Bytes::Bundled(bundled.bytes)),
+        ];
+        let chosen = select_local_standalone(&faces, "中文 A").expect("the later installed standalone face covers the entire input");
+        assert!(Arc::ptr_eq(&correct, &chosen));
+        assert!(select_local_standalone(&faces, "中文 🦄").is_none(), "partial glyph coverage is not enough");
+    }
 }

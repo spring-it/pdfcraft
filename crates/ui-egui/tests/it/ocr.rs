@@ -6,7 +6,7 @@ use std::sync::Arc;
 use crate::support::AppHarness as _;
 use craft::host::{InlineJobs, Picked, ScriptedFiles};
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use pdfcraft_engine::ocr::{OcrPage, OcrSettings, PlacedWord};
 use pdfcraft_engine::{AddedText, Edit, Session, export};
 use pdfcraft_ui_egui::PdfCraftApp;
@@ -26,9 +26,16 @@ fn set_field(h: &mut Harness<'_, PdfCraftApp>, field: &str, value: serde_json::V
 }
 
 /// Presses OK of the open Recognize Text dialog.
-fn confirm_recognize(h: &mut Harness<'_, PdfCraftApp>) {
-    let ctx = h.ctx.clone();
-    assert!(h.state_mut().dialogs.confirm::<craft::ui::patterns::form_dialogs::HostedParamDialog>(&ctx), "OK was enabled");
+fn confirm_recognize(h: &mut Harness<'static, PdfCraftApp>) {
+    // The default is the built-in model. Test the dialog on development hosts with only
+    // Tesseract too; Windows packaging installs the built-in models and Auto uses them first.
+    set_field(h, "engine", serde_json::json!("auto"));
+    assert!(
+        crate::support::step_until(h, |h| { h.query_by_label("Recognize text").is_some_and(|node| !node.accesskit_node().is_disabled()) }),
+        "OCR can start: {:?}",
+        h.state().dialogs.open_dialogs()
+    );
+    h.get_by_label("Recognize text").click();
     h.run_steps(3);
 }
 

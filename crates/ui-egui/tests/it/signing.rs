@@ -608,7 +608,7 @@ fn cancelling_signing_takes_back_the_presign_scripts_changes() {
     let ctx_h = h.ctx.clone();
     h.state_mut().open_bytes(&ctx_h, "events.pdf", None, bytes).unwrap();
     h.state_mut().active = Some(1);
-    crate::support::settle(&mut h);
+    h.run_steps(4);
     let named = |h: &Harness<'static, PdfCraftApp>, n: &str| {
         let s = h.state();
         s.session.get(s.views[1].id).unwrap().form.iter().find(|f| f.name == n || f.name.ends_with(&format!(".{n}[0]"))).cloned().unwrap()

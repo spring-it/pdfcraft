@@ -158,7 +158,7 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
         .section(StartPlace::BeforeRecent, |ui, _| {
             let _ = Text::new("欢迎使用 沃飞翼览 PDF").role(TypeRole::Display).show(ui);
             let _ = Text::new(format!("沃飞长空内部 PDF 阅读与处理工具 · 本地、安全、高效 · v{}", pdfcraft_engine::build_info::version())).show(ui);
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 30.0), egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if clicked(&Button::new("立即访问在线版 ↗").variant(Variant::SECONDARY).icon(IconId::new("globe")).show(ui)) {
                     asked.borrow_mut().push(Asked::Link("help.online"));
                 }
