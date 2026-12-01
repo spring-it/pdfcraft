@@ -19,7 +19,7 @@ jobs:
   build-msi:
     name: Windows ${{ matrix.arch }} MSI and silent install
     runs-on: windows-2022
-    timeout-minutes: 120
+    timeout-minutes: 240
     env:
       CRAFT_FONTS_DIR: ${{ github.workspace }}/craft-fonts
       CRAFT_FONTS_REQUIRED: "1"
@@ -134,6 +134,9 @@ jobs:
           Add-Content -Path $env:GITHUB_PATH -Value $nasmDir
 
       - name: Run full Windows font, edit, render and UI regression suites
+        env:
+          # Keep the full suites, but avoid linking large PDBs for every test executable.
+          CARGO_PROFILE_TEST_DEBUG: "0"
         if: matrix.arch == 'x64'
         shell: pwsh
         run: |

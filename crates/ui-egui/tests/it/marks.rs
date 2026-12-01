@@ -548,17 +548,6 @@ fn painted(h: &Rig, text: &str, page: egui::Rect) -> (usize, egui::Rect) {
         .unwrap_or_else(|| panic!("{text:?} is painted on the page"))
 }
 
-fn painted_in_column(h: &Harness<'static, PdfCraftApp>, text: &str, label: &str) -> bool {
-    let left = h.get_by_label(label).rect().left();
-    h.output().shapes.iter().any(|shape| match &shape.shape {
-        egui::Shape::Text(text_shape) => {
-            let rect = text_shape.galley.rect.translate(text_shape.pos.to_vec2());
-            text_shape.galley.text() == text && rect.center().x > left
-        }
-        _ => false,
-    })
-}
-
 fn near(a: f32, b: f32, what: &str) {
     assert!((a - b).abs() < 1.0, "{what}: {a} against {b}");
 }

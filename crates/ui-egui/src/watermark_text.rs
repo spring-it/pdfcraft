@@ -123,11 +123,6 @@ impl InstalledFont {
         crate::font_picker::installed_label(&self.names)
     }
 
-    #[cfg(test)]
-    pub(crate) fn display_name(&self, language: &str) -> String {
-        crate::font_picker::face_label(&self.names, language)
-    }
-
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn from_picker(face: pdfcraft_engine::text_fonts::InstalledFace) -> Result<Self, String> {
         // Revalidate if the installed font changed or was removed since the catalog snapshot.

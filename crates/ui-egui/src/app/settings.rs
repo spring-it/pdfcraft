@@ -333,21 +333,33 @@ pub fn dictionary_dir() -> Option<PathBuf> {
 }
 
 /// The folders the last releases kept `app.ron` in, nearest first.
-fn legacy_folders() -> Vec<PathBuf> {
+#[cfg(not(target_arch = "wasm32"))]
+fn legacy_folders(resolved: &craft::settings::Resolved) -> Vec<PathBuf> {
+    // A portable 0.22 installation kept app.ron alongside its own data. Importing
+    // a desktop profile here would both lose that installation's preferences and
+    // expose unrelated recent documents in a portable copy.
+    if !matches!(resolved.rule, craft::settings::Rule::Platform | craft::settings::Rule::Fallback) {
+        return resolved.dir.iter().cloned().collect();
+    }
+    let mut folders: Vec<_> = resolved.dir.iter().cloned().collect();
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let config = std::env::var_os("XDG_CONFIG_HOME")
+            .filter(|d| !d.is_empty())
+            .map(PathBuf::from)
+            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")));
+        folders.extend(config.map(|c| c.join("pdfcraft")));
+    }
+    folders.extend(eframe::storage_dir("PdfCraft"));
+    folders.extend(eframe::storage_dir("PrintCraft"));
+    folders
+}
+
+/// The old files to import on first run; none on the web, which has no `app.ron`.
+pub fn legacy_files() -> Vec<LegacyFile<PdfCraftSettings>> {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        let mut folders = Vec::new();
-        #[cfg(not(any(windows, target_os = "macos")))]
-        {
-            let config = std::env::var_os("XDG_CONFIG_HOME")
-                .filter(|d| !d.is_empty())
-                .map(PathBuf::from)
-                .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")));
-            folders.extend(config.map(|c| c.join("pdfcraft")));
-        }
-        folders.extend(eframe::storage_dir("PdfCraft"));
-        folders.extend(eframe::storage_dir("PrintCraft"));
-        folders
+        legacy_files_in(&legacy_folders(resolution()))
     }
     #[cfg(target_arch = "wasm32")]
     {
@@ -355,9 +367,40 @@ fn legacy_folders() -> Vec<PathBuf> {
     }
 }
 
-/// The old files to import on first run; none on the web, which has no `app.ron`.
-pub fn legacy_files() -> Vec<LegacyFile<PdfCraftSettings>> {
-    legacy_files_in(&legacy_folders())
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn legacy_search_respects_the_selected_profile() {
+    use craft::settings::{Resolved, Rule};
+    let profile = PathBuf::from("PdfCraftData");
+    let resolve = |rule, dir| legacy_folders(&Resolved { dir, rule, warning: None });
+    for rule in [Rule::Portable, Rule::Override, Rule::EnvVar("PDFCRAFT_CONFIG_DIR".into())] {
+        assert_eq!(resolve(rule, Some(profile.clone())), vec![profile.clone()]);
+    }
+    assert!(resolve(Rule::Isolated("PDFCRAFT_CONFIG_DIR".into()), None).is_empty());
+    assert_eq!(resolve(Rule::Platform, Some(profile.clone())).first(), Some(&profile));
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn portable_upgrade_imports_its_existing_profile_in_place() {
+    use craft::settings::{Location, OpenOptions, Resolved, Rule};
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path().join("PdfCraftData");
+    std::fs::create_dir(&dir).unwrap();
+    let legacy = dir.join("app.ron");
+    let settings = serde_json::to_string(r#"{"author":"沃飞翼览","recent_limit":7}"#).unwrap();
+    let contents = format!(r#"{{"pdfcraft": {settings}}}"#);
+    std::fs::write(&legacy, &contents).unwrap();
+
+    let resolved = Resolved { dir: Some(dir.clone()), rule: Rule::Portable, warning: None };
+    let options = || OpenOptions::new(Location::Dir(dir.clone())).legacy(legacy_files_in(&legacy_folders(&resolved)));
+    let (mut store, _) = Store::open_with(options());
+    assert_eq!(store.get().view.author.as_deref(), Some("沃飞翼览"));
+    assert_eq!(store.get().recent.recent_limit, Some(7));
+    store.flush().unwrap();
+    assert!(dir.join("config.toml").is_file());
+    assert_eq!(std::fs::read_to_string(legacy).unwrap(), contents);
+    assert_eq!(Store::open_with(options()).0.get().view.author.as_deref(), Some("沃飞翼览"));
 }
 
 /// The `app.ron` of each folder, a PdfCraft entry then a PrintCraft entry, in folder order.
@@ -390,7 +433,7 @@ fn parse_app_ron(bytes: &[u8], key: &str) -> Parsed {
     Ok(import_json(&json))
 }
 
-/// The web has no `app.ron` (its [`legacy_folders`] are none), and the framework's reader of one is native.
+/// The web has no `app.ron`, and the framework's reader of one is native.
 #[cfg(target_arch = "wasm32")]
 fn parse_app_ron(_bytes: &[u8], key: &str) -> Parsed {
     Err(format!("no `{key}` entry: the web keeps no app.ron"))

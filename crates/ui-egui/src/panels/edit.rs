@@ -326,8 +326,8 @@ fn format_section(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     });
     if let Some((page, index, img)) = image {
         match crate::content_ui::image_panel(ui, &img) {
-            Some(crate::content_ui::ImageAction::Update(content)) => {
-                app.apply_edit(ui.ctx(), pdfcraft_engine::Edit::UpdateContent { page, index, content });
+            Some(crate::content_ui::ImageAction::Update(image)) => {
+                app.apply_edit(ui.ctx(), pdfcraft_engine::Edit::UpdateContent { page, index, content: pdfcraft_engine::AddedContent::Image(image) });
             }
             Some(crate::content_ui::ImageAction::Replace) => app.replace_image_dialog(page, index),
             None => {}

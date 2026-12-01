@@ -1617,7 +1617,7 @@ impl crate::PdfCraftApp {
 
 /// What the image tools ask for.
 pub(crate) enum ImageAction {
-    Update(pdfcraft_engine::AddedContent),
+    Update(pdfcraft_engine::AddedImage),
     Replace,
 }
 
@@ -1642,19 +1642,19 @@ pub(crate) fn image_panel(ui: &mut egui::Ui, img: &pdfcraft_engine::AddedImage) 
             let button = |ui: &mut egui::Ui, icon: IconId, label: &str| IconButton::new(icon).label(label.to_string()).show(ui).clicks > 0;
             if button(ui, IconId::new("rotate_ccw"), tl!("Rotate counterclockwise")) {
                 turn(&mut i, 1);
-                out = Some(ImageAction::Update(AddedContent::Image(i.clone())));
+                out = Some(ImageAction::Update(i.clone()));
             }
             if button(ui, IconId::new("rotate_cw"), tl!("Rotate clockwise")) {
                 turn(&mut i, 3);
-                out = Some(ImageAction::Update(AddedContent::Image(i.clone())));
+                out = Some(ImageAction::Update(i.clone()));
             }
             if button(ui, IconId::new(FLIP_HORIZONTAL_ICON), tl!("Flip horizontal")) {
                 i.flip_h = !i.flip_h;
-                out = Some(ImageAction::Update(AddedContent::Image(i.clone())));
+                out = Some(ImageAction::Update(i.clone()));
             }
             if button(ui, IconId::new(FLIP_VERTICAL_ICON), tl!("Flip vertical")) {
                 i.flip_v = !i.flip_v;
-                out = Some(ImageAction::Update(AddedContent::Image(i.clone())));
+                out = Some(ImageAction::Update(i.clone()));
             }
             if button(ui, IconId::new("replace"), tl!("Replace image")) {
                 out = Some(ImageAction::Replace);
@@ -1685,7 +1685,7 @@ pub(crate) fn image_panel(ui: &mut egui::Ui, img: &pdfcraft_engine::AddedImage) 
                 *stored = value.clamp(0.0, most) / 100.0;
             }
             if i.crop != img.crop {
-                out = Some(ImageAction::Update(AddedContent::Image(i)));
+                out = Some(ImageAction::Update(i));
             }
         }
     });
@@ -1818,7 +1818,7 @@ mod tests {
             fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
                 craft::ui::shell::embed::before_ui(ui.ctx(), frame);
                 egui::CentralPanel::default().show(ui, |ui| {
-                    if let Some(ImageAction::Update(AddedContent::Image(i))) = image_panel(ui, &self.img) {
+                    if let Some(ImageAction::Update(i)) = image_panel(ui, &self.img) {
                         self.out = Some(i);
                     }
                 });

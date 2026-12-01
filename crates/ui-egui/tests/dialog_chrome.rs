@@ -61,7 +61,7 @@ fn document_properties_fields_are_tall_and_inset() {
     });
     h.run_steps(4);
     let card = card(&h, "Document Properties");
-    let heading = h.get_by_label("Document Properties").rect();
+    let heading = h.get_by_role_and_label(Role::Heading, "Document Properties").rect();
     assert!(heading.left() - card.left() >= 16.0, "heading inset {heading:?} in {card:?}");
     assert!(heading.top() - card.top() >= 16.0, "heading inset {heading:?} in {card:?}");
     let field = h.get_by_role_and_label(Role::TextInput, "Title").rect();
@@ -80,11 +80,11 @@ fn password_prompt_field_is_tall_and_inset() {
     });
     h.run_steps(4);
     let card = card(&h, "Password required");
-    let field = h.get_by_role(Role::PasswordInput).rect();
+    let field = h.get_by_role_and_label(Role::PasswordInput, "Password").rect();
     assert!(field.height() >= 30.0, "password field {field:?}");
     assert!(field.left() - card.left() >= 16.0, "password field {field:?} in {card:?}");
     assert!(card.right() - field.right() >= 16.0, "password field {field:?} in {card:?}");
-    let heading = h.get_by_label("Password required").rect();
+    let heading = h.get_by_role_and_label(Role::Heading, "Password required").rect();
     assert!(heading.top() - card.top() >= 16.0, "heading inset {heading:?} in {card:?}");
 }
 
@@ -120,8 +120,10 @@ fn watermark_dialog_stays_content_sized_across_frames() {
 
     // Every watermark input must have a programmatic name, including the numeric
     // editor paired with each slider and the shared page-range controls.
-    for label in ["Font", "Text", "Rotation", "Opacity", "平铺水印", "水印位置", "自定义页码"] {
-        h.get_by_label(label).rect();
+    let dialog = h.get_by_role_and_label(Role::Dialog, "Add Watermark");
+    dialog.get_by_role_and_label(Role::MultilineTextInput, "Text");
+    for label in ["Font", "Rotation", "Opacity", "平铺水印", "水印位置", "自定义页码"] {
+        assert!(dialog.query_all_by_label(label).next().is_some(), "watermark control must be named: {label}");
     }
 
     let mut previous_top: Option<f32> = None;
@@ -131,7 +133,7 @@ fn watermark_dialog_stays_content_sized_across_frames() {
         assert!(modal.height() < 880.0, "frame {frame}: watermark modal unexpectedly tall: {modal:?}");
         assert!(modal.top() >= 0.0 && modal.bottom() <= 900.0, "frame {frame}: watermark modal is outside the viewport: {modal:?}");
 
-        let cancel = h.get_by_label("Cancel").rect();
+        let cancel = h.get_by_role_and_label(Role::Button, "Cancel").rect();
         assert!(
             cancel.top() >= modal.top() && cancel.bottom() <= modal.bottom(),
             "frame {frame}: Cancel is outside the modal: {cancel:?} in {modal:?}"
@@ -155,7 +157,7 @@ fn page_and_zoom_fields_are_in_the_top_toolbar() {
     h.run_steps(5);
 
     let page = h.get_by_role_and_label(Role::TextInput, "Current page").rect();
-    let zoom = h.get_by_role_and_label(Role::TextInput, "Zoom").rect();
+    let zoom = h.get_by_role_and_label(Role::SpinButton, "Zoom").rect();
     assert!(page.top() >= 0.0 && page.bottom() < 100.0, "page field should be in the top toolbar: {page:?}");
     assert!(zoom.top() >= 0.0 && zoom.bottom() < 100.0, "zoom field should be in the top toolbar: {zoom:?}");
     assert!((page.center().y - zoom.center().y).abs() < 3.0, "page and zoom fields should share one toolbar row: {page:?}, {zoom:?}");
@@ -174,6 +176,6 @@ fn watermark_dialog_remains_within_a_narrow_window() {
     h.run_steps(8);
     let modal = card(&h, "Add Watermark");
     assert!(modal.left() >= 0.0 && modal.right() <= 520.0, "dialog stays in the narrow window: {modal:?}");
-    let cancel = h.get_by_label("Cancel").rect();
+    let cancel = h.get_by_role_and_label(Role::Button, "Cancel").rect();
     assert!(cancel.bottom() <= 620.0, "Cancel remains reachable: {cancel:?}");
 }

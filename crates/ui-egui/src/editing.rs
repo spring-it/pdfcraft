@@ -164,26 +164,26 @@ fn form_edit_pages(
 }
 
 impl PdfCraftApp {
+    #[cfg(windows)]
+    fn with_local_han_font(&self, id: pdfcraft_engine::DocId, mut edit: Edit) -> Edit {
+        if let Edit::EditTextBlock { page, block, text, style } = &mut edit
+            && text.chars().any(pdfcraft_fonts::cjk_document::is_cjk)
+            && let Some(source) = self.session.get(id).and_then(|doc| doc.text_blocks(*page).get(*block).cloned())
+            && !source.invisible
+        {
+            let selected = style.resource.is_some() || style.ranges.iter().any(|run| run.resource.is_some());
+            if selected || (style.family.is_none() && style.bold.is_none() && !source.bold && !source.italic && text.as_str() != source.editor_text) {
+                style.local_han_font = pdfcraft_fonts::cjk_document::local_document_face(text);
+            }
+        }
+        edit
+    }
+
     /// Apply an edit to the active document. Returns `true` on success; failures are shown.
     pub fn apply_edit(&mut self, ctx: &egui::Context, edit: Edit) -> bool {
         let Some((i, id)) = self.active_ids() else { return false };
         #[cfg(windows)]
-        let edit = {
-            let mut edit = edit;
-            if let Edit::EditTextBlock { page, block, text, style } = &mut edit
-                && text.chars().any(pdfcraft_fonts::cjk_document::is_cjk)
-                && let Some(source) = self.session.get(id).and_then(|doc| doc.text_blocks(*page).get(*block).cloned())
-                && !source.invisible
-            {
-                let selected = style.resource.is_some() || style.ranges.iter().any(|run| run.resource.is_some());
-                if selected
-                    || (style.family.is_none() && style.bold.is_none() && !source.bold && !source.italic && text.as_str() != source.editor_text)
-                {
-                    style.local_han_font = pdfcraft_fonts::cjk_document::local_document_face(text);
-                }
-            }
-            edit
-        };
+        let edit = self.with_local_han_font(id, edit);
         // Taken whatever happens to this edit, so it never carries over to another.
         let across_pages = std::mem::take(&mut self.views[i].session.marks_across_pages).filter(|_| annotated_pages(&edit).is_some());
         let label = edit.label();

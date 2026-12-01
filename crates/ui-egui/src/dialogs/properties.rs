@@ -82,6 +82,19 @@ fn value(label: &str, text: String) -> PropertyRow {
     PropertyRow::value(tl!(label).to_string(), if text.is_empty() { "—".to_owned() } else { text })
 }
 
+/// File names and locations can contain long uninterrupted strings. Keep those
+/// values selectable, but wrap them within the dialog instead of widening it.
+fn path_row(key: &'static str, label: &str, text: String) -> PropertyRow {
+    let text = if text.is_empty() { "—".to_owned() } else { text };
+    PropertyRow::field(Param::custom(key, tl!(label).to_string(), move |ui, _, _| {
+        ui.scope(|ui| {
+            ui.set_max_width(ui.available_width().min(410.0));
+            ui.add(egui::Label::new(text.as_str()).wrap().selectable(true))
+        })
+        .inner
+    }))
+}
+
 fn text_row(key: &str, label: &str, lines: Option<usize>) -> PropertyRow {
     let param = Param::new(key, tl!(label).to_string(), ParamKind::text(""));
     PropertyRow::field(match lines {
@@ -358,7 +371,7 @@ impl PdfCraftApp {
 
     fn description_rows(&self, doc: &Document) -> Vec<PropertyRow> {
         let i = &doc.info;
-        let mut rows = vec![value("File", doc.name.clone())];
+        let mut rows = vec![path_row("description.file", "File", doc.name.clone())];
         for key in crate::properties_session::INFO_KEYS {
             let lines = matches!(key, "Subject" | "Keywords").then_some(1);
             rows.push(text_row(&description_key(key), key, lines));
@@ -372,7 +385,7 @@ impl PdfCraftApp {
         let i = &doc.info;
         let mut rows = vec![
             value("PDF version", i.pdf_version.clone()),
-            value("Location", doc.path.clone().unwrap_or_default()),
+            path_row("advanced.location", "Location", doc.path.clone().unwrap_or_default()),
             value("File size", format!("{} ({})", crate::panels::human_size(i.file_size), crate::panels::byte_count(i.file_size))),
         ];
         if let Some(page) = i.pages.first() {

@@ -8,10 +8,41 @@ mod popup_tests;
 use pdfcraft_engine::text_fonts::InstalledFace;
 use pdfcraft_fonts::embedding::{DisplayFace, ExplicitFace, face_key};
 
-/// Search, reload and scrolling are interactions inside a font menu, not selections.
-/// The font rows (and the callers' built-in choices) close explicitly after selection.
-pub(crate) fn combo(id: &'static str) -> egui::ComboBox<'static> {
-    egui::ComboBox::from_id_salt(id).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+/// A searchable menu with built-in choices and a live, reloadable catalog.
+pub(crate) struct FontMenu {
+    id: &'static str,
+    selected: egui::WidgetText,
+}
+
+pub(crate) fn combo(id: &'static str) -> FontMenu {
+    FontMenu { id, selected: "".into() }
+}
+
+impl FontMenu {
+    pub(crate) fn selected_text(mut self, text: impl Into<egui::WidgetText>) -> Self {
+        self.selected = text.into();
+        self
+    }
+
+    pub(crate) fn show_ui<R>(self, ui: &mut egui::Ui, rows: impl FnOnce(&mut egui::Ui) -> R) -> egui::InnerResponse<Option<R>> {
+        ui.push_id(self.id, |ui| {
+            let label = self.selected.text().to_owned();
+            let response = ui.button(format!("{label}  ▾"));
+            response.widget_info(|| {
+                let mut info = egui::WidgetInfo::new(egui::accesskit::Role::ComboBox);
+                info.enabled = ui.is_enabled();
+                info.current_text_value = Some(label.clone());
+                info
+            });
+            // Only a choice or dismissal closes the popup; search, reload and scrolling don't.
+            let inner = egui::Popup::from_toggle_button_response(&response)
+                .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                .show(rows)
+                .map(|out| out.inner);
+            egui::InnerResponse::new(inner, response)
+        })
+        .inner
+    }
 }
 
 pub(crate) fn face_label(face: &DisplayFace, language: &str) -> String {
