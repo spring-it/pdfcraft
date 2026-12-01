@@ -31,10 +31,8 @@ impl FontMenu {
             // Paint the chevron instead of relying on a glyph in the installed UI font.
             let center = response.rect.right_center() - egui::vec2(8.0, 0.0);
             let stroke = ui.style().interact(&response).fg_stroke;
-            ui.painter().add(egui::Shape::line(
-                vec![center + egui::vec2(-3.0, -1.5), center + egui::vec2(0.0, 1.5), center + egui::vec2(3.0, -1.5)],
-                stroke,
-            ));
+            ui.painter()
+                .add(egui::Shape::line(vec![center + egui::vec2(-3.0, -1.5), center + egui::vec2(0.0, 1.5), center + egui::vec2(3.0, -1.5)], stroke));
             response.widget_info(|| {
                 let mut info = egui::WidgetInfo::new(egui::accesskit::Role::ComboBox);
                 info.enabled = ui.is_enabled();
