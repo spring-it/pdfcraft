@@ -360,10 +360,7 @@ mod tests {
             assert!(!CRAFT_FONTS.is_empty(), "release build requires embedded craft-fonts");
             assert!(document_japanese_font().is_some(), "release build must embed a Japanese document fallback font");
             assert!(ui.iter().any(|f| f.family == "BIZ UDPGothic"), "release build must embed the Japanese UI fallback font");
-            assert!(
-                ui_zh.iter().any(|f| f.family == "LXGW WenKai TC"),
-                "release build must embed a licensed Chinese text-edit fallback font"
-            );
+            assert!(ui_zh.iter().any(|f| f.family == "LXGW WenKai TC"), "release build must embed a licensed Chinese text-edit fallback font");
             for (family, style) in [
                 ("Shippori Mincho", "Regular"),
                 ("BIZ UDPGothic", "Regular"),
