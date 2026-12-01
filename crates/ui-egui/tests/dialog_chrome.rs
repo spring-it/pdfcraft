@@ -5,6 +5,9 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use pdfcraft_ui_egui::PdfCraftApp;
 
+// The upstream hosted Dialog uses Pad::Regular (12 logical pixels).
+const DIALOG_INSET: f32 = 12.0;
+
 fn app(ctx: &egui::Context) -> PdfCraftApp {
     let spec = craft::ui::InstallSpec::new(craft::host::target::ShellInfo::default(), std::sync::Arc::new(craft::window::system::NoWindows));
     craft::ui::shell::embed::install(ctx, spec, &pdfcraft_ui_egui::fonts::ui_fonts(pdfcraft_ui_egui::i18n::Lang::EN)).unwrap();
@@ -62,12 +65,12 @@ fn document_properties_fields_are_tall_and_inset() {
     h.run_steps(4);
     let card = card(&h, "Document Properties");
     let heading = h.get_by_role_and_label(Role::Heading, "Document Properties").rect();
-    assert!(heading.left() - card.left() >= 16.0, "heading inset {heading:?} in {card:?}");
-    assert!(heading.top() - card.top() >= 16.0, "heading inset {heading:?} in {card:?}");
+    assert!(heading.left() - card.left() >= DIALOG_INSET, "heading inset {heading:?} in {card:?}");
+    assert!(heading.top() - card.top() >= DIALOG_INSET, "heading inset {heading:?} in {card:?}");
     let field = h.get_by_role_and_label(Role::TextInput, "Title").rect();
     assert!(field.height() >= 30.0, "title field {field:?}");
-    assert!(field.left() >= card.left() + 16.0, "title field {field:?} in {card:?}");
-    assert!(field.right() <= card.right() - 16.0, "title field {field:?} in {card:?}");
+    assert!(field.left() >= card.left() + DIALOG_INSET, "title field {field:?} in {card:?}");
+    assert!(field.right() <= card.right() - DIALOG_INSET, "title field {field:?} in {card:?}");
 }
 
 #[test]
@@ -82,10 +85,10 @@ fn password_prompt_field_is_tall_and_inset() {
     let card = card(&h, "Password required");
     let field = h.get_by_role_and_label(Role::PasswordInput, "Password").rect();
     assert!(field.height() >= 30.0, "password field {field:?}");
-    assert!(field.left() - card.left() >= 16.0, "password field {field:?} in {card:?}");
-    assert!(card.right() - field.right() >= 16.0, "password field {field:?} in {card:?}");
+    assert!(field.left() - card.left() >= DIALOG_INSET, "password field {field:?} in {card:?}");
+    assert!(card.right() - field.right() >= DIALOG_INSET, "password field {field:?} in {card:?}");
     let heading = h.get_by_role_and_label(Role::Heading, "Password required").rect();
-    assert!(heading.top() - card.top() >= 16.0, "heading inset {heading:?} in {card:?}");
+    assert!(heading.top() - card.top() >= DIALOG_INSET, "heading inset {heading:?} in {card:?}");
 }
 
 #[test]
@@ -122,9 +125,16 @@ fn watermark_dialog_stays_content_sized_across_frames() {
     // editor paired with each slider and the shared page-range controls.
     let dialog = h.get_by_role_and_label(Role::Dialog, "Add Watermark");
     dialog.get_by_role_and_label(Role::MultilineTextInput, "Text");
-    for label in ["Font", "Rotation", "Opacity", "平铺水印", "水印位置", "自定义页码"] {
+    for label in ["Font", "Rotation", "Opacity", "横向间距", "纵向间距", "自定义页码"] {
         assert!(dialog.query_all_by_label(label).next().is_some(), "watermark control must be named: {label}");
     }
+
+    // Tiling is the default. Turning it off replaces the spacing inputs with the position selector.
+    dialog.get_by_role_and_label(Role::CheckBox, "平铺水印").click();
+    h.run_steps(4);
+    let dialog = h.get_by_role_and_label(Role::Dialog, "Add Watermark");
+    assert!(dialog.query_all_by_label("水印位置").next().is_some(), "single watermark has a named position selector");
+    assert!(dialog.query_all_by_label("横向间距").next().is_none(), "tile spacing is hidden for a single watermark");
 
     let mut previous_top: Option<f32> = None;
     for frame in 0..6 {

@@ -149,7 +149,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'PDF text editing and Chinese fallback regression suite failed' }
           cargo test --locked --target ${{ matrix.target }} -p pdfcraft-render --all-targets
           if ($LASTEXITCODE -ne 0) { throw 'PDF rendering and CID font regression suite failed' }
-          cargo test --locked --target ${{ matrix.target }} -p pdfcraft-ui-egui --all-targets
+          cargo test --locked --target ${{ matrix.target }} -p pdfcraft-ui-egui --all-targets --no-fail-fast
           if ($LASTEXITCODE -ne 0) { throw 'UI, watermark dialog, branding and integration regression suite failed' }
 
       - name: Read workspace package version

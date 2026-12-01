@@ -5693,7 +5693,10 @@ fn check_installed_overlay_after_reopen(bytes: &[u8], caption: &str) {
     let mut renderer = pdfcraft_render::PageRenderer::new(Arc::new(out), pdfcraft_render::RenderConfig::default());
     let image = renderer.render(pdfcraft_render::RenderRequest { page: 0, scale: 1.0, ..Default::default() });
     assert!(image.error.is_none(), "{:?}", image.error);
-    assert!(image.rgba.chunks_exact(4).filter(|p| p[0] > 170 && p[1] < 40 && p[2] < 40).count() > 20, "the applied red overlay label renders");
+    assert!(
+        image.rgba.as_chunks::<4>().0.iter().filter(|p| p[0] > 170 && p[1] < 40 && p[2] < 40).count() > 20,
+        "the applied red overlay label renders"
+    );
 }
 
 #[test]
