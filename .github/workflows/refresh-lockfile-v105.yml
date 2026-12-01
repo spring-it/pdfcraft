@@ -1,0 +1,49 @@
+name: One-time v1.0.5 lockfile refresh
+
+on:
+  push:
+    branches: [v1.0.5-develop]
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  refresh:
+    if: contains(github.event.head_commit.message, '[refresh-lock]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v1.0.5-develop
+          persist-credentials: true
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Resolve the merged manifests and update Cargo.lock
+        run: |
+          cargo metadata --format-version 1 > /dev/null
+          cargo metadata --locked --format-version 1 > /dev/null
+
+      - name: Commit lockfile and remove this temporary workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Cargo.lock
+          git rm .github/workflows/refresh-lockfile-v105.yml
+          git commit -m "chore: refresh Cargo.lock for PdfCraft v0.23.0 sync"
+          git push origin HEAD:v1.0.5-develop
+          for workflow in ci.yml localappdata-msi.yml; do
+            curl --fail-with-body --silent --show-error \
+              -X POST \
+              -H "Accept: application/vnd.github+json" \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              "https://api.github.com/repos/spring-it/pdfcraft/actions/workflows/$workflow/dispatches" \
+              -d '{"ref":"v1.0.5-develop"}'
+          done
