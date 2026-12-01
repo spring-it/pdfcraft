@@ -50,11 +50,13 @@ pub(super) fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
         if menus {
             app.menu_bar_ui(ui);
         }
-        // Production replaces the search field with its icon when the field cannot keep its minimum width.
-        let compact_search = ui.available_width() < 140.0 + 116.0;
-        // Below room for the current mode, the search icon and the three document buttons, the buttons give way
-        // (their commands stay in the menus and on their shortcuts) so the search never lands on the strip.
-        let document_buttons = ui.available_width() >= 200.0;
+        // Budget for the translated mode labels before measuring the trailing controls.
+        // The Bar places that group at the end, where it would otherwise cover tabs in
+        // wider locales. Keep search available as an icon and leave file commands in the menu.
+        let room = ui.available_width();
+        let tab_room = 350.0;
+        let document_buttons = room >= tab_room + 158.0;
+        let compact_search = room < tab_room + if document_buttons { 260.0 } else { 148.0 };
         // The document may hide the tools (`crate::viewer_prefs`): the mode strip, the buttons and the search.
         let shown = MODES.iter().position(|(mode, _)| *mode == app.mode);
         Bar::new(tl!("Modes"), BarKind::Tool)

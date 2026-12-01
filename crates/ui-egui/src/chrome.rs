@@ -44,16 +44,21 @@ pub(crate) fn shell(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
         .top(Slot::new("modes").visible(modes_visible || (window_ui && app.active.is_some())), |ui, _, app: &mut PdfCraftApp| {
             let show_page_controls = window_ui && app.active.is_some();
             if modes_visible && show_page_controls {
-                let width = ui.available_width();
-                // Keep a single chrome row. The view buttons scroll in their own region on small
-                // windows, so rearranging the toolbar does not change the page viewport.
-                let modes_width = (width * 0.55).max(width - 610.0);
-                ui.horizontal(|ui| {
-                    ui.allocate_ui_with_layout(egui::vec2(modes_width, ui.available_height()), egui::Layout::top_down(egui::Align::Min), |ui| {
-                        mode_bar::show(app, ui)
-                    });
-                    document_toolbar(app, ui);
-                });
+                // The mode bar needs its normal horizontal layout and its own hit region.
+                // Keep page controls beside it without letting their scroll area capture tab clicks
+                // or a second row change the page viewport.
+                let area = ui.available_rect_before_wrap();
+                let modes_width = (area.width() * 0.64).max(area.width() - 510.0);
+                let split = area.left() + modes_width;
+                let mode_rect = area.with_max_x(split);
+                let toolbar_rect = area.with_min_x(split);
+                let mut modes = ui.new_child(egui::UiBuilder::new().id_salt("mode-controls").max_rect(mode_rect));
+                modes.set_clip_rect(ui.clip_rect().intersect(mode_rect));
+                mode_bar::show(app, &mut modes);
+                let mut toolbar = ui.new_child(egui::UiBuilder::new().id_salt("page-controls").max_rect(toolbar_rect));
+                toolbar.set_clip_rect(ui.clip_rect().intersect(toolbar_rect));
+                document_toolbar(app, &mut toolbar);
+                ui.advance_cursor_after_rect(modes.min_rect().union(toolbar.min_rect()));
             } else if modes_visible {
                 mode_bar::show(app, ui);
             } else if show_page_controls {

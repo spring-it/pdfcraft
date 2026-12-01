@@ -2488,6 +2488,11 @@ fn picture_menu() -> (image::RgbaImage, Harness<'static, PdfCraftApp>) {
     let (px, mut h) = picture_harness_sized(egui::vec2(1400.0, 1500.0));
     h.set_option("quick", "edit-text").unwrap();
     h.run_steps(3);
+    open_picture_menu(&mut h);
+    (px, h)
+}
+
+fn open_picture_menu(h: &mut Harness<'static, PdfCraftApp>) {
     let i = h.state().active.unwrap();
     let at = h.state().views[i].page_screen_rect(0).expect("on screen").center();
     h.hover_at(at);
@@ -2495,7 +2500,6 @@ fn picture_menu() -> (image::RgbaImage, Harness<'static, PdfCraftApp>) {
     h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Secondary, pressed: true, modifiers: Default::default() });
     h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Secondary, pressed: false, modifiers: Default::default() });
     h.run_steps(3);
-    (px, h)
 }
 
 fn picture_count(h: &Harness<'static, PdfCraftApp>) -> usize {
@@ -2550,7 +2554,13 @@ fn the_picture_menu_opens_link_properties_and_recognize_text_for_the_picture() {
     assert_eq!(link.page, 0);
     assert!(link.rect[2] > link.rect[0] && link.rect[3] > link.rect[1], "over the picture: {:?}", link.rect);
 
-    let (_, mut h) = picture_menu();
+    let (_, mut h) = picture_harness_sized(egui::vec2(1400.0, 1500.0));
+    h.set_option("quick", "edit-text").unwrap();
+    h.run_steps(3);
+    // Edit may start auto-OCR because the picture fills the page. Let it finish before asking
+    // for the manual dialog; that dialog correctly refuses while another OCR run is active.
+    crate::support::wait_until(&mut h, "the automatic OCR run to finish", |app| app.ocr_run.is_none());
+    open_picture_menu(&mut h);
     let at = h.get_by_label("Recognize Text…").rect().center();
     crate::support::input::mouse_click(&mut h, at);
     let dialogs = h.state().dialogs.open_dialogs();

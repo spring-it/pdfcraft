@@ -38,6 +38,7 @@ fn harness_on_file(path: String, files: Arc<ScriptedFiles>) -> Harness<'static, 
             app
         }
     });
+    crate::support::wait_until(&mut h, "the file's active view", |app| app.active_ids().is_some());
     crate::support::settle(&mut h);
     h
 }
