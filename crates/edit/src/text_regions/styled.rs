@@ -395,7 +395,7 @@ impl FallbackBuilder {
         }
     }
 
-    fn prepare_with_face(&mut self, source: &TextLine, ch: char, face: &'static CraftFont, position: usize) -> Result<(), EditError> {
+    fn prepare_with_face(&mut self, source: &TextLine, ch: char, face: &'static EmbeddedFace, position: usize) -> Result<(), EditError> {
         let key = (source.base_font.clone(), source.bold, ch);
         let group_index = if let Some(index) = self.names.get(&key) {
             *index

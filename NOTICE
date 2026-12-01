@@ -4,8 +4,9 @@ Licensed under the MIT License or the Apache License, Version 2.0, at your optio
 (LICENSE-MIT, LICENSE-APACHE).
 
 The ArtCraft name, wordmark and logos are trademarks of the ArtCraft Team and are not licensed
-under the terms above. This fork removes the original ArtCraft brand asset directory; a legacy
-documentation screenshot may still depict the original mark, as noted in ATTRIBUTION.md.
+under the terms above. This fork removes the original ArtCraft brand marks and artwork; the
+original terms are preserved in docs/brand/LICENSE-brand.txt. A legacy documentation screenshot
+may still depict the original mark, as noted in ATTRIBUTION.md.
 
 Third-party material
 
