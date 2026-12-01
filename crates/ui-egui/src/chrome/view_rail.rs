@@ -16,15 +16,15 @@ use egui::Ui;
 use crate::PdfCraftApp;
 
 /// Shows page and zoom controls across the top of the active document.
-pub(super) fn show_toolbar(app: &mut PdfCraftApp, ui: &mut Ui) -> Option<egui::Response> {
-    let (index, id) = app.active_ids()?;
-    let doc = app.session.get(id)?;
+pub(super) fn show_toolbar(app: &mut PdfCraftApp, ui: &mut Ui) {
+    let Some((index, id)) = app.active_ids() else { return };
+    let Some(doc) = app.session.get(id) else { return };
     let page_count = doc.info.pages.len();
     let labels: Vec<String> = doc.info.pages.iter().map(|p| p.label.clone()).collect();
-    let view = app.views.get_mut(index)?;
+    let Some(view) = app.views.get_mut(index) else { return };
     let current = view.current();
     // Without a current page there is nothing to view or zoom.
-    let page = doc.info.pages.get(current)?;
+    let Some(page) = doc.info.pages.get(current) else { return };
     let page_size = Size::new(f64::from(page.width.max(1.0)), f64::from(page.height.max(1.0)));
 
     let field_size = {
@@ -82,7 +82,13 @@ pub(super) fn show_toolbar(app: &mut PdfCraftApp, ui: &mut Ui) -> Option<egui::R
     IconButton::command(IconId::new("zoom_out"), "view.zoom.out").show(ui);
     IconButton::command(IconId::new("maximize_2"), "view.fit_toggle").show(ui);
     IconButton::command(IconId::new("rotate_cw"), "view.rotate.cw").show(ui);
+}
 
+/// Keep the Page Display menu available even when the remaining controls scroll.
+pub(super) fn page_display_button(app: &PdfCraftApp, ui: &mut Ui) -> Option<egui::Response> {
+    let (index, id) = app.active_ids()?;
+    let view = app.views.get(index)?;
+    app.session.get(id)?.info.pages.get(view.current())?;
     let display_icon = if view.view.display == PageDisplay::Single { "file-text" } else { "columns-2" };
     Some(IconButton::new(IconId::new(display_icon)).label(tl!("Page display")).popup(PopupKind::Menu).show(ui).response)
 }

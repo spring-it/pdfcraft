@@ -38,9 +38,15 @@ fn harness_on_file(path: String, files: Arc<ScriptedFiles>) -> Harness<'static, 
             app
         }
     });
-    crate::support::wait_until(&mut h, "the file's active view", |app| app.active_ids().is_some());
-    crate::support::settle(&mut h);
+    settle_open_file(&mut h);
     h
+}
+
+fn settle_open_file(h: &mut Harness<'static, PdfCraftApp>) {
+    // The open queue can be pending while no rendering has started. Wait for the document
+    // before settling its pages, otherwise commands such as Mark Pages can fire on Home.
+    crate::support::wait_until(h, "the file's active view", |app| app.active_ids().is_some());
+    crate::support::settle(h);
 }
 
 /// Answers the next pick with `path`.
@@ -316,7 +322,7 @@ fn delivered_redactions_save_in_place() {
             app
         }
     });
-    crate::support::settle(&mut h);
+    settle_open_file(&mut h);
     h.execute("redact.pages");
     h.run_steps(2);
     h.get_by_label("OK").click();
@@ -439,7 +445,7 @@ fn undoing_apply_redactions_saves_in_place_again() {
             app
         }
     });
-    crate::support::settle(&mut h);
+    settle_open_file(&mut h);
     for _ in 0..2 {
         h.execute("redact.pages");
         h.run_steps(2);
@@ -491,7 +497,7 @@ fn reverting_after_apply_redactions_saves_in_place_again() {
             app
         }
     });
-    crate::support::settle(&mut h);
+    settle_open_file(&mut h);
     h.execute("redact.pages");
     h.run_steps(2);
     h.get_by_label("OK").click();

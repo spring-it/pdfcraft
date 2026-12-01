@@ -51,6 +51,19 @@ fn settled<'a>(h: &'a mut Harness<'static, PdfCraftApp>, label: &'a str) -> egui
 }
 
 #[test]
+fn help_about_keeps_company_developer_and_support_information() {
+    let mut h = harness(|_| {});
+    crate::support::fire_menu(&mut h, "help.about");
+    settled(&mut h, "数字发展室 · 基于开源 PdfCraft（MIT / Apache-2.0）");
+    settled(&mut h, "内部定制").click();
+    settled(&mut h, "内部定制开发者信息");
+    h.get_by_label("数字发展室");
+    h.get_by_label("Bing.Zheng1@aerofugia.com");
+    h.get_by_label("基于开源 PdfCraft 定制，原作者版权归 ArtCraft Team 及贡献者所有。");
+    h.get_by_label("许可证：MIT OR Apache-2.0。第三方素材与字体许可请见安装目录中的 NOTICE、LICENSE-* 和 OFL-*.txt。");
+}
+
+#[test]
 fn about_dialog_has_contributors_and_models_tabs() {
     let mut h = harness(|app| app.set_option(&egui::Context::default(), "dialog", "about").unwrap());
     settled(&mut h, "Contributors").click();

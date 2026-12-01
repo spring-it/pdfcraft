@@ -43,7 +43,7 @@ impl DisplayOrder<usize> for ModeTabs {
 impl ItemSource<usize> for ModeTabs {}
 
 /// Draw the menus, the mode strip and the buttons after it, then the command palette over them.
-pub(super) fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
+pub(super) fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui, print_in_page_controls: bool) {
     let hidden = app.hidden_interface();
     let menus = app.native_menu.is_none() && !hidden.menubar;
     Row::new().show(ui, |ui, _| {
@@ -73,7 +73,9 @@ pub(super) fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 if document_buttons {
                     IconButton::command(IconId::new("info"), "file.properties").show(ui);
                     IconButton::command(IconId::new("save"), "file.save").show(ui);
-                    IconButton::command(IconId::new("printer"), "print.dialog").show(ui);
+                    if !print_in_page_controls {
+                        IconButton::command(IconId::new("printer"), "print.dialog").show(ui);
+                    }
                 }
             })
             .show(ui, |ui, _| {

@@ -54,15 +54,15 @@ pub(crate) fn shell(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 let toolbar_rect = area.with_min_x(split);
                 let mut modes = ui.new_child(egui::UiBuilder::new().id_salt("mode-controls").max_rect(mode_rect));
                 modes.set_clip_rect(ui.clip_rect().intersect(mode_rect));
-                mode_bar::show(app, &mut modes);
+                mode_bar::show(app, &mut modes, true);
                 let mut toolbar = ui.new_child(egui::UiBuilder::new().id_salt("page-controls").max_rect(toolbar_rect));
                 toolbar.set_clip_rect(ui.clip_rect().intersect(toolbar_rect));
-                document_toolbar(app, &mut toolbar);
+                document_toolbar(app, &mut toolbar, !hidden.toolbar);
                 ui.advance_cursor_after_rect(modes.min_rect().union(toolbar.min_rect()));
             } else if modes_visible {
-                mode_bar::show(app, ui);
+                mode_bar::show(app, ui, false);
             } else if show_page_controls {
-                document_toolbar(app, ui);
+                document_toolbar(app, ui, false);
             }
         })
         .start(
@@ -78,11 +78,21 @@ pub(crate) fn shell(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     app.set_screen_mode(out.screen_mode);
 }
 
-fn document_toolbar(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
-    let opener = egui::ScrollArea::horizontal()
-        .id_salt("document-view-controls")
-        .auto_shrink([false, true])
-        .show(ui, |ui| ui.horizontal(|ui| view_rail::show_toolbar(app, ui)).inner)
+fn document_toolbar(app: &mut PdfCraftApp, ui: &mut egui::Ui, show_print: bool) {
+    let opener = ui
+        .horizontal(|ui| {
+            // Keep Print fixed beside the page controls so neither its hit region nor the
+            // tooltip explaining a disabled Print command is clipped by horizontal scrolling.
+            if show_print {
+                IconButton::command(IconId::new("printer"), "print.dialog").show(ui);
+            }
+            let opener = view_rail::page_display_button(app, ui);
+            egui::ScrollArea::horizontal()
+                .id_salt("document-view-controls")
+                .auto_shrink([false, true])
+                .show(ui, |ui| ui.horizontal(|ui| view_rail::show_toolbar(app, ui)));
+            opener
+        })
         .inner;
     if let Some(opener) = opener {
         view_rail::show_page_display_menu(ui, &opener);
