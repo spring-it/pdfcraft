@@ -1010,11 +1010,6 @@ fn german_preferences_and_search_keep_command_ids() {
     assert_eq!(ok(&mut h, &c, "ui.state", json!({}))["documents"][0]["name"], "doc.pdf");
 }
 
-fn keep_one_page_error(code: &str) -> &'static str {
-    use pdfcraft_ui_egui::i18n::{Lang, tr};
-    tr(Lang::from_code(code).unwrap(), "a document must keep at least one page")
-}
-
 /// In a Ukrainian interface, Preferences and dialogs show Ukrainian labels, the command palette
 /// finds Split document by its Ukrainian name, its English name or its command id, and a refused
 /// edit's notice names the command in Ukrainian.

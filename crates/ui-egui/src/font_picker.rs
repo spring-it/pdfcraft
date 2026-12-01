@@ -27,7 +27,14 @@ impl FontMenu {
     pub(crate) fn show_ui<R>(self, ui: &mut egui::Ui, rows: impl FnOnce(&mut egui::Ui) -> R) -> egui::InnerResponse<Option<R>> {
         ui.push_id(self.id, |ui| {
             let label = self.selected.text().to_owned();
-            let response = ui.button(format!("{label}  ▾"));
+            let response = ui.button(format!("{label}     "));
+            // Paint the chevron instead of relying on a glyph in the installed UI font.
+            let center = response.rect.right_center() - egui::vec2(8.0, 0.0);
+            let stroke = ui.style().interact(&response).fg_stroke;
+            ui.painter().add(egui::Shape::line(
+                vec![center + egui::vec2(-3.0, -1.5), center + egui::vec2(0.0, 1.5), center + egui::vec2(3.0, -1.5)],
+                stroke,
+            ));
             response.widget_info(|| {
                 let mut info = egui::WidgetInfo::new(egui::accesskit::Role::ComboBox);
                 info.enabled = ui.is_enabled();
