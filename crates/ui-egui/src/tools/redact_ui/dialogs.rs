@@ -90,12 +90,30 @@ fn props_rows(ui: &mut Ui, d: &mut RedactPrefs, recent: &RecentColours, request:
                 }
             }
         }
-        let fonts: Vec<Entry<OverlayFont>> = OverlayFont::ALL.iter().map(|f| Entry::new(*f, f.name())).collect();
         Field::new(tl!("Font:")).enabled(on).show(ui, |ui, _| {
-            if let Some(font) = Select::new(tl!("Font:"), Bind::given(d.look.font), &fonts).show(ui).value().copied() {
-                d.look.font = font;
-            }
+            let title = d
+                .look
+                .selected_local_font()
+                .map_or_else(|| crate::font_picker::preset(d.look.font.name()), |font| crate::font_picker::explicit_label(ui.ctx(), &font));
+            crate::font_picker::combo("redact-overlay-font").selected_text(title).show_ui(ui, |ui| {
+                for font in OverlayFont::ALL {
+                    if ui.selectable_label(d.look.local_font.is_none() && d.look.font == font, crate::font_picker::preset(font.name())).clicked() {
+                        d.look.font = font;
+                        d.look.local_font = None;
+                        d.local_font_error = None;
+                        ui.close();
+                    }
+                }
+                #[cfg(not(target_arch = "wasm32"))]
+                if let Some(font) = crate::font_picker::choices(ui) {
+                    d.local_font_error =
+                        pdfcraft_engine::text_fonts::load_document_face(&font).and_then(|bytes| d.look.select_local_font(bytes)).err();
+                }
+            });
         });
+        if on && let Some(error) = &d.local_font_error {
+            ui.colored_label(ui.visuals().error_fg_color, error);
+        }
         let was_auto = d.look.size <= 0.0;
         let mut auto = was_auto;
         Checkbox::new(Bind::bound(&mut auto)).label(tl!("Auto-size text to fit redaction region")).enabled(on).show(ui);

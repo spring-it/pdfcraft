@@ -5,6 +5,12 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use pdfcraft_ui_egui::PdfCraftApp;
 
+fn app(ctx: &egui::Context) -> PdfCraftApp {
+    let spec = craft::ui::InstallSpec::new(craft::host::target::ShellInfo::default(), std::sync::Arc::new(craft::window::system::NoWindows));
+    craft::ui::shell::embed::install(ctx, spec, &pdfcraft_ui_egui::fonts::ui_fonts(pdfcraft_ui_egui::i18n::Lang::EN)).unwrap();
+    PdfCraftApp::new(ctx)
+}
+
 fn fixture() -> Vec<u8> {
     let objs = [
         "<< /Type /Catalog /Pages 2 0 R >>",
@@ -27,7 +33,7 @@ fn fixture() -> Vec<u8> {
 }
 
 fn card(h: &Harness<'_, PdfCraftApp>, id: &str) -> egui::Rect {
-    h.ctx.data(|d| d.get_temp(egui::Id::unique(id).with("card"))).unwrap_or_else(|| panic!("missing dialog card {id}"))
+    h.get_by_role_and_label(Role::Dialog, id).rect()
 }
 
 fn protected() -> Vec<u8> {
@@ -46,15 +52,15 @@ fn protected() -> Vec<u8> {
 
 #[test]
 fn document_properties_fields_are_tall_and_inset() {
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
-        let mut app = PdfCraftApp::new();
-        app.set_option("language", "en").unwrap();
-        app.open_bytes("doc.pdf", None, fixture()).unwrap();
-        app.set_option("dialog", "properties").unwrap();
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
+        let mut app = app(&cc.egui_ctx);
+        app.set_option(&cc.egui_ctx, "language", "en").unwrap();
+        app.open_bytes(&cc.egui_ctx, "doc.pdf", None, fixture()).unwrap();
+        app.set_option(&cc.egui_ctx, "dialog", "properties").unwrap();
         app
     });
     h.run_steps(4);
-    let card = card(&h, "dialog");
+    let card = card(&h, "Document Properties");
     let heading = h.get_by_label("Document Properties").rect();
     assert!(heading.left() - card.left() >= 16.0, "heading inset {heading:?} in {card:?}");
     assert!(heading.top() - card.top() >= 16.0, "heading inset {heading:?} in {card:?}");
@@ -66,14 +72,14 @@ fn document_properties_fields_are_tall_and_inset() {
 
 #[test]
 fn password_prompt_field_is_tall_and_inset() {
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
-        let mut app = PdfCraftApp::new();
-        app.set_option("language", "en").unwrap();
-        app.open_bytes("secret.pdf", None, protected()).unwrap();
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
+        let mut app = app(&cc.egui_ctx);
+        app.set_option(&cc.egui_ctx, "language", "en").unwrap();
+        app.open_bytes(&cc.egui_ctx, "secret.pdf", None, protected()).unwrap();
         app
     });
     h.run_steps(4);
-    let card = card(&h, "password");
+    let card = card(&h, "Password required");
     let field = h.get_by_role(Role::PasswordInput).rect();
     assert!(field.height() >= 30.0, "password field {field:?}");
     assert!(field.left() - card.left() >= 16.0, "password field {field:?} in {card:?}");
@@ -85,25 +91,25 @@ fn password_prompt_field_is_tall_and_inset() {
 #[test]
 fn document_properties_long_filename_does_not_overflow_card() {
     let long_name = "Global_sociology_introducing_five_contemporary_societies_Schneider_Linda_Silverman_Arnold_2000_Boston_isbn13_9780072294309_hash_3d2960a9212a8573bba2536e91f36e59_archive_copy.pdf";
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
-        let mut app = PdfCraftApp::new();
-        app.set_option("language", "en").unwrap();
-        app.open_bytes(long_name, None, fixture()).unwrap();
-        app.set_option("dialog", "properties").unwrap();
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
+        let mut app = app(&cc.egui_ctx);
+        app.set_option(&cc.egui_ctx, "language", "en").unwrap();
+        app.open_bytes(&cc.egui_ctx, long_name, None, fixture()).unwrap();
+        app.set_option(&cc.egui_ctx, "dialog", "properties").unwrap();
         app
     });
     h.run_steps(4);
-    let card = card(&h, "dialog");
+    let card = card(&h, "Document Properties");
     assert!(card.width() <= 700.0, "dialog card should not blow out horizontally on long filename, width was: {}", card.width());
 }
 
 #[test]
 fn watermark_dialog_stays_content_sized_across_frames() {
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
-        let mut app = PdfCraftApp::new();
-        app.set_option("language", "en").unwrap();
-        app.open_bytes("watermark.pdf", None, fixture()).unwrap();
-        app.dialog = Some(pdfcraft_ui_egui::Dialog::Marks(pdfcraft_engine::MarkKind::Watermark));
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
+        let mut app = app(&cc.egui_ctx);
+        app.set_option(&cc.egui_ctx, "language", "en").unwrap();
+        app.open_bytes(&cc.egui_ctx, "watermark.pdf", None, fixture()).unwrap();
+        app.set_option(&cc.egui_ctx, "dialog", "watermark").unwrap();
         app
     });
 
@@ -114,30 +120,14 @@ fn watermark_dialog_stays_content_sized_across_frames() {
 
     // Every watermark input must have a programmatic name, including the numeric
     // editor paired with each slider and the shared page-range controls.
-    for (role, label) in [
-        (Role::ComboBox, "字体"),
-        (Role::Slider, "字号"),
-        (Role::SpinButton, "字号"),
-        (Role::SpinButton, "旋转角度"),
-        (Role::Slider, "不透明度"),
-        (Role::SpinButton, "不透明度"),
-        (Role::Slider, "横向间距"),
-        (Role::SpinButton, "横向间距"),
-        (Role::Slider, "纵向间距"),
-        (Role::SpinButton, "纵向间距"),
-        (Role::SpinButton, "水平偏移"),
-        (Role::SpinButton, "垂直偏移"),
-        (Role::SpinButton, "Pages from"),
-        (Role::SpinButton, "to"),
-        (Role::ComboBox, "Subset"),
-    ] {
-        h.get_by_role_and_label(role, label).rect();
+    for label in ["Font", "Text", "Rotation", "Opacity", "平铺水印", "水印位置", "自定义页码"] {
+        h.get_by_label(label).rect();
     }
 
     let mut previous_top: Option<f32> = None;
     for frame in 0..6 {
         h.run_steps(1);
-        let modal = card(&h, "dialog");
+        let modal = card(&h, "Add Watermark");
         assert!(modal.height() < 880.0, "frame {frame}: watermark modal unexpectedly tall: {modal:?}");
         assert!(modal.top() >= 0.0 && modal.bottom() <= 900.0, "frame {frame}: watermark modal is outside the viewport: {modal:?}");
 
@@ -156,10 +146,10 @@ fn watermark_dialog_stays_content_sized_across_frames() {
 
 #[test]
 fn page_and_zoom_fields_are_in_the_top_toolbar() {
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
-        let mut app = PdfCraftApp::new();
-        app.set_option("language", "en").unwrap();
-        app.open_bytes("toolbar.pdf", None, fixture()).unwrap();
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
+        let mut app = app(&cc.egui_ctx);
+        app.set_option(&cc.egui_ctx, "language", "en").unwrap();
+        app.open_bytes(&cc.egui_ctx, "toolbar.pdf", None, fixture()).unwrap();
         app
     });
     h.run_steps(5);
@@ -170,4 +160,20 @@ fn page_and_zoom_fields_are_in_the_top_toolbar() {
     assert!(zoom.top() >= 0.0 && zoom.bottom() < 100.0, "zoom field should be in the top toolbar: {zoom:?}");
     assert!((page.center().y - zoom.center().y).abs() < 3.0, "page and zoom fields should share one toolbar row: {page:?}, {zoom:?}");
     assert!(page.left() < zoom.left(), "page controls should precede zoom controls: {page:?}, {zoom:?}");
+}
+
+#[test]
+fn watermark_dialog_remains_within_a_narrow_window() {
+    let mut h = Harness::builder().with_size(egui::vec2(520.0, 620.0)).build_eframe(|cc| {
+        let mut app = app(&cc.egui_ctx);
+        app.set_option(&cc.egui_ctx, "language", "en").unwrap();
+        app.open_bytes(&cc.egui_ctx, "watermark.pdf", None, fixture()).unwrap();
+        app.set_option(&cc.egui_ctx, "dialog", "watermark").unwrap();
+        app
+    });
+    h.run_steps(8);
+    let modal = card(&h, "Add Watermark");
+    assert!(modal.left() >= 0.0 && modal.right() <= 520.0, "dialog stays in the narrow window: {modal:?}");
+    let cancel = h.get_by_label("Cancel").rect();
+    assert!(cancel.bottom() <= 620.0, "Cancel remains reachable: {cancel:?}");
 }

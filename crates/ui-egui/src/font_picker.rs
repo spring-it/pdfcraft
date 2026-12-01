@@ -10,8 +10,8 @@ use pdfcraft_fonts::embedding::{DisplayFace, ExplicitFace, face_key};
 
 /// Search, reload and scrolling are interactions inside a font menu, not selections.
 /// The font rows (and the callers' built-in choices) close explicitly after selection.
-pub(crate) fn combo(id: &'static str) -> craft_ui::ComboBox<'static> {
-    craft_ui::ComboBox::from_id_salt(id).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+pub(crate) fn combo(id: &'static str) -> egui::ComboBox<'static> {
+    egui::ComboBox::from_id_salt(id).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
 }
 
 pub(crate) fn face_label(face: &DisplayFace, language: &str) -> String {
@@ -84,15 +84,19 @@ pub(crate) fn label(ctx: &egui::Context, name: &str) -> String {
 /// frame; show with the ordinary editor face until the named family actually exists.
 pub(crate) fn preview_font(ctx: &egui::Context, face: Option<&pdfcraft_fonts::embedding::ExplicitFace>, fallback: egui::FontId) -> egui::FontId {
     let Some(face) = face else { return fallback };
-    let name = format!("pdf-added-explicit-{:016x}", face.program_id());
+    preview_face_bytes(ctx, format!("pdf-added-explicit-{:016x}", face.program_id()), face.bytes(), fallback)
+}
+
+pub(crate) fn preview_face_bytes(ctx: &egui::Context, name: String, bytes: &[u8], fallback: egui::FontId) -> egui::FontId {
+    let prefix = if name.starts_with("pdf-editor-han-") { "pdf-editor-han-" } else { "pdf-added-explicit-" };
     let family = egui::FontFamily::Name(name.clone().into());
     if ctx.fonts(|f| f.definitions().families.contains_key(&family)) {
         return egui::FontId::new(fallback.size, family);
     }
     let mut defs = ctx.fonts(|f| f.definitions().clone());
-    defs.font_data.retain(|n, _| !n.starts_with("pdf-added-explicit-"));
-    defs.families.retain(|f, _| !matches!(f, egui::FontFamily::Name(n) if n.starts_with("pdf-added-explicit-")));
-    defs.font_data.insert(name.clone(), std::sync::Arc::new(egui::FontData::from_owned(face.bytes().to_vec())));
+    defs.font_data.retain(|n, _| !n.starts_with(prefix));
+    defs.families.retain(|f, _| !matches!(f, egui::FontFamily::Name(n) if n.starts_with(prefix)));
+    defs.font_data.insert(name.clone(), std::sync::Arc::new(egui::FontData::from_owned(bytes.to_vec())));
     let stack = std::iter::once(name).chain(defs.families.get(&fallback.family).into_iter().flatten().cloned()).collect();
     defs.families.insert(family, stack);
     ctx.set_fonts(defs);

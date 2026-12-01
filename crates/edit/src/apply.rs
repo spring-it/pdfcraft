@@ -276,7 +276,7 @@ fn add_watermark_in_place(doc: &mut Document, pages: &[usize], wm: &Watermark, r
             content.push_str(&format!("/PCGS{} gs\n", (opacity * 100.0).round() as i64));
             // Native file marks keep their fit-to-page scaling. Rasterized text carries its own
             // DPI and keeps the requested point size on every page.
-            if wm.tile || wm.raster_dpi > 0.0 {
+            if wm.tile || wm.raster_dpi > 0.0 || wm.position != 4 {
                 let (dw, dh) = if wm.raster_dpi > 0.0 {
                     (src.size.0 / wm.raster_dpi, src.size.1 / wm.raster_dpi)
                 } else {

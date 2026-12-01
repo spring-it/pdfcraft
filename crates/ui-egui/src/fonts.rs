@@ -58,6 +58,7 @@ pub fn ui_fonts(lang: Lang) -> UiFonts<'static> {
     let monospace = FontRef::monospace();
     let medium = FontRef::named(MEDIUM);
     let semibold = FontRef::named(SEMIBOLD);
+    let company_families = [proportional.clone(), monospace.clone(), medium.clone(), semibold.clone()];
     let codes: Vec<&str> = LANGUAGES.iter().map(|l| l.code).collect();
     let system_fonts_off = std::env::var_os("PDFCRAFT_SYSTEM_FONTS").is_some_and(|v| v == "0");
     let mut emoji = Emoji::default();
@@ -78,6 +79,12 @@ pub fn ui_fonts(lang: Lang) -> UiFonts<'static> {
         .languages(&codes)
         .ui_language(lang.code())
         .cjk_rows(CjkRows::Grow);
+    // The localized company name and help links appear even when the rest of the
+    // interface uses a non-Han locale. Keep a complete Han face available from frame one.
+    let han = pdfcraft_fonts::ui_chinese_fonts();
+    let fonts = han.into_iter().enumerate().fold(fonts, |fonts, (i, face)| {
+        fonts.app_face(&format!("Company-Han-{i}"), on_interface_baseline(FontData::from_static(face.bytes)), &company_families)
+    });
     let fonts = match os_locale() {
         Some(locale) => fonts.os_locale(&locale),
         None => fonts,

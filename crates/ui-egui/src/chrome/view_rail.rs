@@ -15,13 +15,12 @@ use egui::Ui;
 
 use crate::PdfCraftApp;
 
-/// Shows the rail's view cluster; nothing without an active document or a current page to view.
-pub(crate) fn show(app: &mut PdfCraftApp, ui: &mut Ui) {
+/// Shows page and zoom controls across the top of the active document.
+pub(super) fn show_toolbar(app: &mut PdfCraftApp, ui: &mut Ui) {
     let Some((index, id)) = app.active_ids() else { return };
     let Some(doc) = app.session.get(id) else { return };
     let page_count = doc.info.pages.len();
     let labels: Vec<String> = doc.info.pages.iter().map(|p| p.label.clone()).collect();
-    let rail_on_right = app.rail_side == DockSide::End;
     let Some(view) = app.views.get_mut(index) else { return };
     let current = view.current();
     // Without a current page there is nothing to view or zoom.
@@ -30,13 +29,13 @@ pub(crate) fn show(app: &mut PdfCraftApp, ui: &mut Ui) {
 
     let field_size = {
         let env = Env::of(ui);
-        egui::vec2(env.tokens.size.rail.button, env.tokens.size.control.md)
+        egui::vec2(env.tokens.size.rail.button.max(54.0), env.tokens.size.control.md)
     };
     // Taken once, in the pass that shows the field, also while the field is not focused.
     let reselect = std::mem::take(&mut view.page_input_reselect);
     let input_id = view.page_input_id();
     let (field_rect, _) = ui.allocate_exact_size(field_size, egui::Sense::hover());
-    let edit = TextField::new("Current page", Bind::bound(&mut view.page_input))
+    let edit = TextField::new(tl!("Current page"), Bind::bound(&mut view.page_input))
         .id(input_id)
         .select_on_focus()
         .select_all(reselect)
@@ -72,9 +71,9 @@ pub(crate) fn show(app: &mut PdfCraftApp, ui: &mut Ui) {
     IconButton::command(IconId::new("chevron_down"), "view.next_page").show(ui);
 
     // The percent suffix and three digits need the rail's full width, not an icon button's width.
-    let zoom_size = egui::vec2(ui.available_width(), field_size.y);
+    let zoom_size = egui::vec2(78.0, field_size.y);
     let (zoom_rect, _) = ui.allocate_exact_size(zoom_size, egui::Sense::hover());
-    let field = ZoomField::new("Zoom", view.canvas_view(), page_size).scale(ZoomScale::Points).show_at(ui, zoom_rect);
+    let field = ZoomField::new(tl!("Zoom"), view.canvas_view(), page_size).scale(ZoomScale::Points).show_at(ui, zoom_rect);
     if let Some(edited) = field.view.committed() {
         view.apply_canvas_view(edited);
     }
@@ -105,8 +104,14 @@ pub(crate) fn show(app: &mut PdfCraftApp, ui: &mut Ui) {
             MenuItem::command(command).show(ui);
         }
     });
+}
 
-    if rail_on_right {
+/// Keep the rail-side toggle docked rather than putting it among main navigation fields.
+pub(crate) fn show(app: &mut PdfCraftApp, ui: &mut Ui) {
+    if app.active_ids().is_none() {
+        return;
+    }
+    if app.rail_side == DockSide::End {
         IconButton::command(IconId::new("panel_left"), "view.rail.left").show(ui);
     } else {
         IconButton::command(IconId::new("panel_right"), "view.rail.right").show(ui);
