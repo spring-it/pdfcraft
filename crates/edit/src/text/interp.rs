@@ -999,6 +999,8 @@ pub(super) fn interpret(
     // `Some(properties)`: read `/ActualText`, looking named property lists up in `properties`.
     logical_text: Option<&Dict>,
 ) -> Result<Vec<Shown>, EditError> {
+    // Only reading_lines asks for form invocations. Its text is exported, not rewritten.
+    let read_only = invoked.is_some();
     let (mut held_fonts, mut held_states, none) = (None, None, Dict::new());
     let fonts_res = super::resource_dict(doc, resources, b"Font", &mut held_fonts).unwrap_or(&none);
     let states = super::resource_dict(doc, resources, b"ExtGState", &mut held_states).unwrap_or(&none);
@@ -1142,7 +1144,9 @@ pub(super) fn interpret(
                         #[cfg(test)]
                         METRICS_BUILT.with(|n| n.set(n.get() + 1));
                         let dict = fonts_res.get(name).and_then(|f| doc.resolve(f).as_dict().cloned());
-                        let metrics = dict.as_ref().map_or_else(Metrics::fallback, |d| Metrics::from_dict(doc, d));
+                        let metrics = dict.as_ref().map_or_else(Metrics::fallback, |d| {
+                            if read_only { Metrics::from_dict_for_reading(doc, d) } else { Metrics::from_dict(doc, d) }
+                        });
                         let vertical = dict.as_ref().map_or(Ok(None), |d| vertical_advance(doc, d).map_err(|e| e.to_string()));
                         let face = dict.filter(is_type3_fallback).map(|_| metrics.base_font.clone());
                         let built: CachedFont = (Rc::new(metrics), face, vertical);
