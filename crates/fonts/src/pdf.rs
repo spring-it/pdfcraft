@@ -16,6 +16,9 @@ use std::collections::{BinaryHeap, HashMap, HashSet};
 
 use pdfcraft_cos::{DecodeBudget, Dict, Document, Object, Stream};
 
+mod reading_cmap;
+use reading_cmap::ReadingCMap;
+
 /// How the bytes of a string map to codes.
 #[derive(Clone, Debug, PartialEq)]
 enum Codes {
@@ -28,6 +31,8 @@ enum Codes {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Metrics {
     codes: Codes,
+    /// Predefined composite mappings used only to read, never to rewrite or prove a redaction.
+    reading_cmap: ReadingCMap,
     /// Simple fonts: `/FirstChar` and `/Widths`.
     first: u32,
     widths: Vec<f64>,
@@ -900,6 +905,7 @@ impl Metrics {
     pub fn fallback() -> Self {
         Metrics {
             codes: Codes::One,
+            reading_cmap: ReadingCMap::default(),
             first: 0,
             widths: Vec::new(),
             cid_widths: HashMap::new(),
@@ -933,6 +939,19 @@ impl Metrics {
     pub fn from_dict(doc: &Document, font: &Dict) -> Self {
         // No total, so nothing is refused: each stream stays within its own limit, as it always has.
         Self::from_dict_within(doc, font, &mut DecodeBudget::new(usize::MAX, 0))
+    }
+
+    /// Read-only metrics for export. Composite fonts can fall back to their predefined Adobe
+    /// collection's Unicode map, like the renderer's copy/search text layer.
+    pub fn from_dict_for_reading(doc: &Document, font: &Dict) -> Self {
+        let mut m = Self::from_dict(doc, font);
+        if m.composite {
+            // A stream is safe for the Adobe fallback only when we actually decoded its
+            // codespace and CID mapping. An unresolved stream must not act like Identity-H.
+            let has_stream_mapping = matches!(m.codes, Codes::Ranges(_)) && !m.cid_map.is_empty() && !m.codespaces_dropped;
+            m.reading_cmap = ReadingCMap::new(doc, font, has_stream_mapping);
+        }
+        m
     }
 
     /// [`Metrics::from_dict`], decoding against `budget`, which the caller shares across the fonts
@@ -1114,13 +1133,17 @@ impl Metrics {
         let mut out = Vec::with_capacity(s.len());
         let mut i = 0;
         while i < s.len() {
-            let len = match &self.codes {
-                Codes::One => 1,
-                Codes::Two => 2,
-                Codes::Ranges(r) => r
-                    .iter()
-                    .find(|(len, lo, hi)| s.get(i..i + len).is_some_and(|b| b.iter().zip(lo.iter().zip(hi)).all(|(x, (l, h))| x >= l && x <= h)))
-                    .map_or(r.first().map_or(1, |x| x.0), |x| x.0),
+            let len = if self.reading_cmap.has_predefined_encoding() {
+                self.reading_cmap.code_len(&s[i..])
+            } else {
+                match &self.codes {
+                    Codes::One => 1,
+                    Codes::Two => 2,
+                    Codes::Ranges(r) => r
+                        .iter()
+                        .find(|(len, lo, hi)| s.get(i..i + len).is_some_and(|b| b.iter().zip(lo.iter().zip(hi)).all(|(x, (l, h))| x >= l && x <= h)))
+                        .map_or(r.first().map_or(1, |x| x.0), |x| x.0),
+                }
             };
             let len = len.min(s.len() - i).max(1);
             out.push((be(&s[i..i + len]), len));
@@ -1130,6 +1153,9 @@ impl Metrics {
     }
 
     pub(crate) fn cid(&self, code: u32) -> u32 {
+        if self.reading_cmap.has_predefined_encoding() {
+            return self.reading_cmap.cid(code);
+        }
         if self.cid_map.is_empty() {
             return code;
         }
@@ -1183,7 +1209,7 @@ impl Metrics {
     /// The Unicode text of one code, if known.
     #[inline]
     pub fn text_of(&self, code: u32) -> Option<Cow<'_, str>> {
-        self.unicode.text(code)
+        self.unicode.text(code).or_else(|| self.reading_cmap.has_unicode().then(|| self.reading_cmap.text(self.cid(code))).flatten().map(Cow::Owned))
     }
 
     /// Whether the font has a glyph for `code` (subset fonts lack the glyphs they don't use).

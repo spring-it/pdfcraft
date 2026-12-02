@@ -10,6 +10,8 @@ workspace = true
 
 [dependencies]
 craft-pdf = { workspace = true }
+# Use the same built-in Adobe CMaps as the PDF renderer for read-only export.
+hayro-cmap = "0.1"
 pdfcraft-cos = { workspace = true }
 # Glyph outlines of the bundled script font (typed signatures); already in the tree via egui.
 skrifa = "0.44"

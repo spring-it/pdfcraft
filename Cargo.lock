@@ -5111,6 +5111,7 @@ dependencies = [
  "craft-docpath",
  "craft-image-codecs",
  "craft-tiff 0.1.0 (git+https://github.com/storytold/craft-libs?rev=e2dc681a3)",
+ "craft-zip 0.1.0 (git+https://github.com/storytold/craft-libs?rev=e2dc681a3)",
  "getrandom 0.4.3",
  "icu_properties",
  "idna",
@@ -5180,6 +5181,7 @@ version = "1.0.4"
 dependencies = [
  "craft-pdf",
  "harfrust",
+ "hayro-cmap",
  "pdfcraft-cos",
  "skrifa 0.44.0",
  "unicode-bidi",
