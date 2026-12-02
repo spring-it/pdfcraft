@@ -38,14 +38,17 @@ pub(super) struct ReadingCMap {
 }
 
 impl ReadingCMap {
-    pub(super) fn new(doc: &Document, font: &Dict) -> Self {
+    pub(super) fn new(doc: &Document, font: &Dict, has_stream_mapping: bool) -> Self {
         let encoding = font.get(b"Encoding").map(|o| doc.resolve(o));
         let named = match encoding.as_deref() {
             Some(Object::Name(n)) if !matches!(n.as_slice(), b"Identity-H" | b"Identity-V") => built_in(CMapName::from_bytes(n)),
             _ => None,
         };
-        let recognized_encoding =
-            matches!(encoding.as_deref(), Some(Object::Name(n)) if matches!(n.as_slice(), b"Identity-H" | b"Identity-V")) || named.is_some();
+        let recognized_encoding = match encoding.as_deref() {
+            Some(Object::Name(n)) => matches!(n.as_slice(), b"Identity-H" | b"Identity-V") || named.is_some(),
+            Some(Object::Stream(_)) => has_stream_mapping,
+            _ => false,
+        };
         let descendant =
             font.get(b"DescendantFonts").map(|o| doc.resolve(o)).and_then(|o| o.as_array().and_then(|a| a.first()).map(|d| doc.resolve(d)));
         let info = descendant.as_deref().and_then(Object::as_dict).and_then(|d| d.get(b"CIDSystemInfo")).map(|o| doc.resolve(o));

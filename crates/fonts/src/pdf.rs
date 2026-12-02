@@ -1069,7 +1069,10 @@ impl Metrics {
     pub fn from_dict_for_reading(doc: &Document, font: &Dict) -> Self {
         let mut m = Self::from_dict(doc, font);
         if m.composite {
-            m.reading_cmap = ReadingCMap::new(doc, font);
+            // A stream is safe for the Adobe fallback only when we actually decoded its
+            // codespace and CID mapping. An unresolved stream must not act like Identity-H.
+            let has_stream_mapping = matches!(m.codes, Codes::Ranges(_)) && !m.cid_map.is_empty() && !m.codespaces_dropped;
+            m.reading_cmap = ReadingCMap::new(doc, font, has_stream_mapping);
         }
         m
     }
