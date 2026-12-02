@@ -1516,7 +1516,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Embedded by crates/ui-egui/build.rs to fill gaps in the pinned upstream translation catalog"
-sha256 = "389d57637d2b826609b627c6d2206687d74bb5d33abd37afebddfb15f924c6b5"
+sha256 = "90553b42a3bdd6eb0d9a34cc2c50748f4a667cbe89c409fdc96cae7adbc7f4af"
 
 [[asset]]
 path = "crates/ui-egui/i18n/zh-hant.tsv"
@@ -1527,7 +1527,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Embedded by crates/ui-egui/build.rs to fill gaps in the pinned upstream translation catalog"
-sha256 = "080c73488359efece1622f00ff89c7efd4e31c999c1fd4c9df089c9335ca591c"
+sha256 = "b6b2a061f42fc20cdb9a52c44453b42a5bce5db5106f1fab33c2884f09025d03"
 
 [[asset]]
 path = "assets/icons/align-left.svg"

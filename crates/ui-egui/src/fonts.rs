@@ -11,6 +11,7 @@ use crate::i18n::{LANGUAGES, Lang};
 
 /// The family of the medium-weight interface face.
 const MEDIUM: &str = "medium";
+const SYSTEM_HAN: &str = "PdfCraft-System-Han";
 
 /// Maps a language to the scripts it is written in, from craft-i18n's table.
 static SCRIPTS: I18nScripts = I18nScripts;
@@ -53,6 +54,19 @@ fn own_face(platform: FontPolicyPlatform, name: &str, bytes: &'static [u8]) -> F
 /// (none without `CRAFT_FONTS_DIR`) and installed system fonts on demand, unless
 /// `PDFCRAFT_SYSTEM_FONTS=0`. Install it with [`UiFonts::install`] when the language changes.
 pub fn ui_fonts(lang: Lang) -> UiFonts<'static> {
+    let system_fonts_off = std::env::var_os("PDFCRAFT_SYSTEM_FONTS").is_some_and(|v| v == "0");
+    #[cfg(not(target_arch = "wasm32"))]
+    let installed = match lang.code() {
+        "zh-hans" if !system_fonts_off => installed_han(false),
+        "zh-hant" if !system_fonts_off => installed_han(true),
+        _ => None,
+    };
+    #[cfg(target_arch = "wasm32")]
+    let installed = None;
+    interface_stack(lang, system_fonts_off, installed)
+}
+
+fn interface_stack(lang: Lang, system_fonts_off: bool, installed: Option<FontData>) -> UiFonts<'static> {
     let platform = current_platform();
     let proportional = FontRef::proportional();
     let monospace = FontRef::monospace();
@@ -60,7 +74,6 @@ pub fn ui_fonts(lang: Lang) -> UiFonts<'static> {
     let semibold = FontRef::named(SEMIBOLD);
     let company_families = [proportional.clone(), monospace.clone(), medium.clone(), semibold.clone()];
     let codes: Vec<&str> = LANGUAGES.iter().map(|l| l.code).collect();
-    let system_fonts_off = std::env::var_os("PDFCRAFT_SYSTEM_FONTS").is_some_and(|v| v == "0");
     let mut emoji = Emoji::default();
     emoji.monochrome = noto_emoji();
     let fonts = UiFonts::new(&SCRIPTS)
@@ -79,6 +92,10 @@ pub fn ui_fonts(lang: Lang) -> UiFonts<'static> {
         .languages(&codes)
         .ui_language(lang.code())
         .cjk_rows(CjkRows::Grow);
+    // A configured bundled face wins before the framework asks its system providers.
+    // Explicitly put the desktop Han face between Inter and the handwriting-style
+    // company fallback, as v1.0.4 did. This does not change document font selection.
+    let fonts = if let Some(data) = installed { fonts.app_face(SYSTEM_HAN, data, &company_families) } else { fonts };
     // The localized company name and help links appear even when the rest of the
     // interface uses a non-Han locale. Keep a complete Han face available from frame one.
     let han = pdfcraft_fonts::ui_chinese_fonts();
@@ -89,7 +106,88 @@ pub fn ui_fonts(lang: Lang) -> UiFonts<'static> {
         Some(locale) => fonts.os_locale(&locale),
         None => fonts,
     };
-    if system_fonts_off { fonts.on_demand(Arc::new(NoCandidates)) } else { fonts.on_demand(Arc::new(SystemCandidates)) }
+    if system_fonts_off {
+        fonts.system_fonts(craft::ui::fonts::SystemFonts::Off).on_demand(Arc::new(NoCandidates))
+    } else {
+        fonts.on_demand(Arc::new(SystemCandidates))
+    }
+}
+
+/// One regular system CJK face per locale. Read it once, never ship it, and
+/// continue with the bundled fallback on systems without these optional fonts.
+#[cfg(not(target_arch = "wasm32"))]
+fn installed_han(traditional: bool) -> Option<FontData> {
+    use std::io::Read;
+    use std::path::{Path, PathBuf};
+    use std::sync::OnceLock;
+
+    static HANS: OnceLock<Option<FontData>> = OnceLock::new();
+    static HANT: OnceLock<Option<FontData>> = OnceLock::new();
+    const MAX_BYTES: u64 = 96 << 20;
+    let cache = if traditional { &HANT } else { &HANS };
+    cache
+        .get_or_init(|| {
+            let (paths, preferred): (Vec<PathBuf>, &[&str]) = if cfg!(windows) {
+                let dir = std::env::var_os("WINDIR")
+                    .or_else(|| std::env::var_os("SystemRoot"))
+                    .map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from)
+                    .join("Fonts");
+                let files = if traditional {
+                    ["msjh.ttc", "msyh.ttc", "mingliu.ttc", "simsun.ttc"]
+                } else {
+                    ["msyh.ttc", "msjh.ttc", "simsun.ttc", "mingliu.ttc"]
+                };
+                (files.iter().map(|name| dir.join(name)).collect(), &[])
+            } else if cfg!(target_os = "macos") {
+                let paths = [
+                    "/System/Library/Fonts/PingFang.ttc",
+                    "/System/Library/PrivateFrameworks/FontServices.framework/Resources/Reserved/PingFangUI.ttc",
+                ];
+                let families: &[&str] = if traditional { &["PingFang TC", "PingFang TC UI"] } else { &["PingFang SC", "PingFang SC UI"] };
+                (paths.iter().map(PathBuf::from).collect(), families)
+            } else {
+                let files = ["opentype/noto/NotoSansCJK-Regular.ttc", "noto-cjk/NotoSansCJK-Regular.ttc", "google-noto-cjk/NotoSansCJK-Regular.ttc"];
+                let paths = ["/usr/share/fonts", "/usr/local/share/fonts"]
+                    .iter()
+                    .flat_map(|dir| files.iter().map(|name| Path::new(dir).join(name)))
+                    .collect();
+                let families: &[&str] = if traditional { &["Noto Sans CJK TC"] } else { &["Noto Sans CJK SC"] };
+                (paths, families)
+            };
+            paths.into_iter().find_map(|path| {
+                let file = std::fs::File::open(&path).ok()?;
+                let meta = file.metadata().ok()?;
+                if !meta.is_file() || meta.len() > MAX_BYTES {
+                    return None;
+                }
+                let mut bytes = Vec::new();
+                file.take(MAX_BYTES + 1).read_to_end(&mut bytes).ok()?;
+                if bytes.len() as u64 > MAX_BYTES {
+                    return None;
+                }
+                let index = han_face_index(&bytes, traditional, preferred)?;
+                let mut data = FontData::from_owned(bytes);
+                data.index = index;
+                log::info!("interface Han font: {} (face {index})", path.display());
+                Some(on_interface_baseline(data))
+            })
+        })
+        .clone()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn han_face_index(bytes: &[u8], traditional: bool, preferred: &[&str]) -> Option<u32> {
+    use skrifa::{FontRef, MetadataProvider, string::StringId};
+    let probe = if traditional { "檔案說明" } else { "欢迎打开文件" };
+    (0..16).find(|&index| {
+        let Ok(face) = FontRef::from_index(bytes, index) else { return false };
+        let cmap = face.charmap();
+        if !probe.chars().all(|c| cmap.map(c).is_some_and(|glyph| glyph.to_u32() != 0)) {
+            return false;
+        }
+        preferred.is_empty()
+            || face.localized_strings(StringId::FAMILY_NAME).any(|name| preferred.iter().any(|family| name.chars().eq(family.chars())))
+    })
 }
 
 const INTER_MEDIUM: &[u8] = include_bytes!("../../../assets/fonts/Inter-Medium.ttf");
@@ -137,6 +235,31 @@ mod tests {
         defs.font_data.insert("JetBrainsMono".to_owned(), Arc::new(own_face(platform, "JetBrainsMono", JETBRAINS_MONO)));
         defs.families.insert(FontFamily::Monospace, vec!["JetBrainsMono".to_owned()]);
         defs
+    }
+
+    #[test]
+    fn system_han_precedes_the_bundled_han_without_replacing_latin_faces() {
+        let Some(han) = pdfcraft_fonts::ui_chinese_fonts().into_iter().next() else { return };
+        for code in ["zh-hans", "zh-hant"] {
+            let lang = crate::i18n::Lang::from_code(code).unwrap();
+            let installed = on_interface_baseline(FontData::from_static(han.bytes));
+            let stack = interface_stack(lang, false, Some(installed)).stack();
+            let bundled = interface_stack(lang, true, None).stack();
+            for (family, latin) in [
+                (FontRef::proportional(), "Inter"),
+                (FontRef::monospace(), "JetBrainsMono"),
+                (FontRef::named(MEDIUM), "Inter-Medium"),
+                (FontRef::named(SEMIBOLD), "Inter-SemiBold"),
+            ] {
+                let chain = stack.chain(&family);
+                let base = chain.iter().position(|s| s.starts_with(latin)).unwrap();
+                let local = chain.iter().position(|s| s == SYSTEM_HAN).unwrap();
+                let fallback = chain.iter().position(|s| s.starts_with("Company-Han-")).unwrap();
+                assert!(base < local && local < fallback, "{code}: {chain:?}");
+                assert!(bundled.chain(&family).iter().any(|s| s.starts_with("Company-Han-")));
+                assert!(!bundled.chain(&family).iter().any(|s| s == SYSTEM_HAN));
+            }
+        }
     }
 
     #[test]

@@ -55,6 +55,22 @@ fn chinese_home_localizes_the_frameworks_folder_and_recent_controls() {
 }
 
 #[test]
+fn home_applies_chinese_ui_fonts_even_after_translating_in_logic() {
+    let mut h = harness(|app| app.set_option(&egui::Context::default(), "language", "zh-hans").unwrap());
+    let ctx = h.ctx.clone();
+    let family = craft::ui::fonts::FontRef::proportional();
+    let chinese = pdfcraft_ui_egui::i18n::Lang::from_code("zh-hans").unwrap();
+    let expected = pdfcraft_ui_egui::fonts::ui_fonts(chinese).stack();
+    let actual = |needle: &str| ctx.fonts(|fonts| fonts.definitions().families[&egui::FontFamily::Proportional].iter().any(|name| name == needle));
+    let local_han = "PdfCraft-System-Han";
+    assert_eq!(actual(local_han), expected.chain(&family).iter().any(|name| name == local_han));
+    h.state_mut().set_option(&ctx, "language", "en").unwrap();
+    h.run_steps(6);
+    h.get_by_label("Open file");
+    assert!(!actual(local_han), "switching back should remove the system Chinese interface override");
+}
+
+#[test]
 fn the_company_home_buttons_open_the_browser_and_a_pdf() {
     use craft::host::{Picked, ScriptedFiles};
     use std::sync::Arc;
