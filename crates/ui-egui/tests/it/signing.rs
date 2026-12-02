@@ -549,16 +549,21 @@ fn signing_an_xfa_box_runs_its_signing_scripts_in_the_app() {
     let ctx_h = h.ctx.clone();
     h.state_mut().open_bytes(&ctx_h, "events.pdf", None, bytes).unwrap();
     h.state_mut().active = Some(1);
-    crate::support::settle(&mut h);
     let named = |h: &Harness<'static, PdfCraftApp>, n: &str| {
         let s = h.state();
         s.session.get(s.views[1].id).unwrap().form.iter().find(|f| f.name == n || f.name.ends_with(&format!(".{n}[0]"))).cloned().unwrap()
     };
-    let p = {
-        let s = h.state();
-        let doc = s.session.get(s.views[1].id).unwrap();
-        pdfcraft_ui_egui::forms_ui::field_screen_rect(&s.views[1], &doc.info, &named(&h, "sign"), 0).expect("on screen").center()
+    // Hit testing only needs the active page's layout, not all raster jobs to become idle.
+    let target = |s: &PdfCraftApp| {
+        let (1, id) = s.active_ids()? else { return None };
+        let doc = s.session.get(id)?;
+        let field = doc.form.iter().find(|f| f.name == "sign" || f.name.ends_with(".sign[0]"))?;
+        let view = s.views.get(1)?;
+        let center = pdfcraft_ui_egui::forms_ui::field_screen_rect(view, &doc.info, field, 0)?.center();
+        view.viewport_rect().contains(center).then_some(center)
     };
+    support::wait_until(&mut h, "the active XFA signature box to be on screen", |s| target(s).is_some());
+    let p = target(h.state()).expect("on screen");
     h.hover_at(p);
     h.run_steps(1);
     h.drag_at(p);

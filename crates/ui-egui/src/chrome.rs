@@ -87,10 +87,11 @@ fn document_toolbar(app: &mut PdfCraftApp, ui: &mut egui::Ui, show_print: bool) 
                 IconButton::command(IconId::new("printer"), "print.dialog").show(ui);
             }
             let opener = view_rail::page_display_button(app, ui);
+            view_rail::show_toolbar_fields(app, ui);
             egui::ScrollArea::horizontal()
                 .id_salt("document-view-controls")
                 .auto_shrink([false, true])
-                .show(ui, |ui| ui.horizontal(|ui| view_rail::show_toolbar(app, ui)));
+                .show(ui, |ui| ui.horizontal(|ui| view_rail::show_toolbar_navigation(app, ui)));
             opener
         })
         .inner;
