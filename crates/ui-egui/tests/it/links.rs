@@ -21,12 +21,62 @@ fn harness(setup: impl FnOnce(&mut PdfCraftApp) + 'static) -> Harness<'static, P
 
 #[test]
 fn home_keeps_the_company_welcome_and_online_entry() {
-    let h = harness(|_| {});
+    let mut h = harness(|_| {});
     let welcome = h.get_by_label("欢迎使用 沃飞翼览 PDF").rect();
-    let online = h.get_by_label("立即访问在线版 ↗").rect();
-    assert!(online.center().x > welcome.center().x, "the online entry is on the right");
-    h.get_by_label("Open file");
+    let version = format!("(v{})", pdfcraft_engine::build_info::version());
+    let badge = h.get_by_label(&version).rect();
+    let online = h.get_by_label("在线版沃飞翼览 PDF").rect();
+    let open = h.get_by_label("Open file").rect();
+    assert!(badge.left() >= welcome.right() - 2.0 && badge.top() < welcome.bottom(), "the version belongs beside the title");
+    assert!(online.left() > welcome.right() && online.top() < open.bottom(), "the online card is in the same header, on the right");
+    assert!(open.width() >= 150.0 && open.height() >= 42.0, "the main Open button has a large target");
+    h.get_by_label("无需安装，点击后使用默认浏览器打开");
+    h.get_by_label("沃飞翼览 PDF 支持本地离线处理，默认不上传文档，不需要账号。");
+    h.get_by_label("立即访问在线版 ↗");
     assert!(h.query_by_label("Join the ArtCraft community").is_none());
+
+    h.set_size(egui::vec2(780.0, 900.0));
+    h.run_steps(8);
+    let open = h.get_by_label("Open file").rect();
+    let link = h.get_by_label("立即访问在线版 ↗").rect();
+    assert!(link.top() >= open.bottom(), "at narrower widths the online card goes below Open");
+    assert!(link.right() <= 780.0, "the online action is not clipped");
+}
+
+#[test]
+fn chinese_home_localizes_the_frameworks_folder_and_recent_controls() {
+    let h = harness(|app| app.set_option(&egui::Context::default(), "language", "zh-hans").unwrap());
+    for label in ["打开…", "打开文件", "固定文件夹…", "固定经常打开的文件夹。", "在沃飞翼览 PDF 中打开的文件会显示在这里"]
+    {
+        h.get_by_label(label);
+    }
+    let sort = h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "排序");
+    assert_eq!(sort.value().as_deref(), Some("最近打开"));
+}
+
+#[test]
+fn the_company_home_buttons_open_the_browser_and_a_pdf() {
+    use craft::host::{Picked, ScriptedFiles};
+    use std::sync::Arc;
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("home-picked.pdf");
+    std::fs::write(&path, include_bytes!("../data/form.pdf")).unwrap();
+    let files = Arc::new(ScriptedFiles::answering([Picked::Paths(vec![path])]));
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
+        crate::support::install_runtime(&cc.egui_ctx);
+        let mut app = crate::control::app_with_files(files);
+        app.set_option(&cc.egui_ctx, "language", "en").unwrap();
+        app
+    });
+    h.run_steps(8);
+    assert!(crate::support::step_collecting_urls(&mut h, 1).is_empty(), "Home itself never opens an external link");
+    h.get_by_label("立即访问在线版 ↗").click();
+    assert_eq!(crate::support::step_collecting_urls(&mut h, 4), [pdfcraft_engine::links::ONLINE]);
+    h.get_by_label("Open file").click();
+    crate::support::wait_until(&mut h, "a PDF opened from Home", |app| app.active_ids().is_some());
+    let (_, id) = h.state().active_ids().unwrap();
+    assert_eq!(h.state().session.get(id).unwrap().name, "home-picked.pdf");
 }
 
 /// Runs frames until the node labelled `label` exists and has stopped moving, then returns it. A table row is named by

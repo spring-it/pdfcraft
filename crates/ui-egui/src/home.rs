@@ -11,7 +11,7 @@ use craft::theme::variant::{Tone, Variant};
 use craft::ui::buttons::Button;
 use craft::ui::contract::Gap;
 use craft::ui::contract::{ActivateOn, CollectionEvent, Pad, Props as _, Show as _, ShowCollection as _, ShowContainer as _, clicked};
-use craft::ui::display::Text;
+use craft::ui::display::{Shade, Text};
 use craft::ui::layout_components::Stack;
 use craft::ui::notices::Notice;
 use craft::ui::runtime::env::Env;
@@ -37,7 +37,7 @@ enum Asked {
     Link(&'static str),
 }
 
-/// Recommended actions use the compact cards, followed by the file picker.
+/// Recommended actions use compact cards.
 fn recommended_grid(ui: &mut egui::Ui, groups: &[&'static ToolGroup], asked: &RefCell<Vec<Asked>>) {
     let out = TileGrid::<usize>::new(tl!("Recommended tools").to_string())
         .activate(ActivateOn::Click)
@@ -122,7 +122,55 @@ fn tool_grid(ui: &mut egui::Ui, name: &str, groups: &[&'static ToolGroup], unpin
     }
 }
 
-/// Draw the Home page: the welcome text, community card, tools, recent files and pinned folders.
+/// Keep the company welcome and Open action together, separate from the right-hand online card.
+fn company_welcome(ui: &mut egui::Ui, asked: &RefCell<Vec<Asked>>) {
+    ui.horizontal_wrapped(|ui| {
+        Text::new("欢迎使用 沃飞翼览 PDF").role(TypeRole::Display).show(ui);
+        Text::new(format!("(v{})", pdfcraft_engine::build_info::version())).role(TypeRole::Title).shade(Shade::Muted).show(ui);
+    });
+    Text::new("沃飞长空内部 PDF 阅读与处理工具 · 本地、安全、高效").shade(Shade::Muted).show(ui);
+    ui.add_space(12.0);
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(152.0_f32.min(ui.available_width()), 44.0), egui::Sense::hover());
+    if clicked(&Button::new(tl!("Open file").to_string()).variant(Variant::PRIMARY).icon(IconId::new("folder_open")).show_at(ui, rect)) {
+        asked.borrow_mut().push(Asked::Open);
+    }
+}
+
+fn company_online_card(ui: &mut egui::Ui, asked: &RefCell<Vec<Asked>>) {
+    Stack::new().id_salt("company-online").fill_width().surface(SurfaceKind::Raised).pad(Pad::Regular).show(ui, |ui, _| {
+        ui.horizontal_wrapped(|ui| {
+            ui.vertical(|ui| {
+                Text::new("在线版沃飞翼览 PDF").role(TypeRole::BodyStrong).show(ui);
+                Text::new("无需安装，点击后使用默认浏览器打开").role(TypeRole::Caption).shade(Shade::Muted).show(ui);
+            });
+            if clicked(&Button::new("立即访问在线版 ↗").painted("立即访问 ↗").variant(Variant::SECONDARY).icon(IconId::new("globe")).show(ui))
+            {
+                asked.borrow_mut().push(Asked::Link("help.online"));
+            }
+        });
+    });
+}
+
+fn company_header(ui: &mut egui::Ui, asked: &RefCell<Vec<Asked>>) {
+    ui.add_space(12.0);
+    if ui.available_width() >= 850.0 {
+        ui.columns(2, |columns| {
+            company_welcome(&mut columns[0], asked);
+            columns[1].with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                ui.allocate_ui_with_layout(egui::vec2(374.0, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
+                    company_online_card(ui, asked);
+                });
+            });
+        });
+    } else {
+        company_welcome(ui, asked);
+        ui.add_space(10.0);
+        company_online_card(ui, asked);
+    }
+    ui.add_space(22.0);
+}
+
+/// Draw the Home page: the welcome text, company link card, tools, recent files and pinned folders.
 pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     #[cfg(not(target_arch = "wasm32"))]
     app.refresh_pinned(ui.input(|i| i.time));
@@ -156,16 +204,7 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
         .pinned_title(tl!("Folders").to_string())
         .drop_hint(tl!("Files you open in PdfCraft appear here").to_string())
         .section(StartPlace::BeforeRecent, |ui, _| {
-            let _ = Text::new("欢迎使用 沃飞翼览 PDF").role(TypeRole::Display).show(ui);
-            let _ = Text::new(format!("沃飞长空内部 PDF 阅读与处理工具 · 本地、安全、高效 · v{}", pdfcraft_engine::build_info::version())).show(ui);
-            ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 30.0), egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if clicked(&Button::new("立即访问在线版 ↗").variant(Variant::SECONDARY).icon(IconId::new("globe")).show(ui)) {
-                    asked.borrow_mut().push(Asked::Link("help.online"));
-                }
-            });
-            if clicked(&Button::new(tl!("Open file").to_string()).variant(Variant::PRIMARY).icon(IconId::new("folder_open")).show(ui)) {
-                asked.borrow_mut().push(Asked::Open);
-            }
+            company_header(ui, &asked);
             Stack::new().label(tl!("Recommended tools")).fill_width().surface(SurfaceKind::Raised).pad(Pad::Regular).show(ui, |ui, _| {
                 let _ = Text::new(tl!("Recommended tools").to_string()).role(TypeRole::Heading).show(ui);
                 recommended_grid(ui, &recommended, &asked);
@@ -197,9 +236,7 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
         })
         .section(StartPlace::AfterSections, |ui, _| {
             let _ = Text::new(tl!("Privacy").to_uppercase()).role(TypeRole::Label).show(ui);
-            let _ =
-                Text::new(tl!("PdfCraft works offline. No telemetry, no account, and no cloud processing unless you add a provider.").to_string())
-                    .show(ui);
+            Text::new("沃飞翼览 PDF 支持本地离线处理，默认不上传文档，不需要账号。").shade(Shade::Muted).show(ui);
         });
     #[cfg(not(target_arch = "wasm32"))]
     {

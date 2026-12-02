@@ -158,3 +158,18 @@
 	Select the same installed redaction overlay font again, then apply; nothing was redacted.	請重新選擇原來使用的本機密文疊加字型，再套用；未套用任何密文。
 	The selected font cannot lay out this redaction overlay; nothing was redacted.	所選字型無法排版這段密文疊加文字；未套用任何密文。
 	The installed-font redaction overlay is too long.	使用本機字型的密文疊加文字過長。
+# Start screen controls exposed by the upstream shell.
+@id	startScreen.sortOpened	最近開啟
+@id	startScreen.sortName	名稱
+@id	startScreen.sortCreated	建立時間
+@id	startScreen.noPinned	固定經常開啟的資料夾。
+@id	startScreen.pinFolder	固定資料夾…
+@id	startScreen.lookingForFiles	正在尋找檔案…
+@id	startScreen.folderUnavailable	無法存取資料夾
+@id	startScreen.folderEmpty	沒有檔案
+@id	startScreen.showMore	顯示更多
+@id	startScreen.showLess	收合
+@id	startScreen.newestOf	最新 {shown} 個，共 {total} 個
+@id	startScreen.unpinFolder	取消固定 {name}
+@id	startScreen.removeRecent	從最近檔案中移除 {name}
+	Files you open in PdfCraft appear here	在沃飛翼覽 PDF 中開啟的檔案會顯示在這裡
