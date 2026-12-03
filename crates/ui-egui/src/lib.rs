@@ -592,7 +592,7 @@ pub struct PdfCraftApp {
     /// The "save changes?" question asked for the user's attention and the request still stands
     /// (see `attend_save_prompt`).
     save_prompt_attention: bool,
-    /// A save waiting behind [`Dialog::OverwriteChanged`] (the web build has no files to check).
+    /// A native save awaiting a decision about a changed or read-only destination.
     #[cfg(not(target_arch = "wasm32"))]
     pub pending_overwrite: Option<editing::PendingOverwrite>,
     /// Save to this path instead of asking (tests and automation).

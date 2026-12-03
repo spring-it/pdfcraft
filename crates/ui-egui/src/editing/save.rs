@@ -2,8 +2,7 @@ use super::{PdfCraftApp, StagingName, staging_suffixes};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::file_filter::AddFilterAnyCase as _;
 
-/// A save held back by [`Dialog::OverwriteChanged`](crate::Dialog::OverwriteChanged): the file
-/// on disk is another version than the document came from (#2166).
+/// A save waiting for a decision because the destination changed on disk or is read-only.
 #[cfg(not(target_arch = "wasm32"))]
 pub struct PendingOverwrite {
     pub id: pdfcraft_engine::DocId,
@@ -103,6 +102,15 @@ impl PdfCraftApp {
                 (SaveTarget::InPlace, Some(p), _) if !is_mail_temp_copy(&p) && !self.recovered_paths.contains(&id) => p,
                 _ => {
                     let name = if name.to_ascii_lowercase().ends_with(".pdf") { name } else { format!("{name}.pdf") };
+                    // Do not propose the same read-only filename when saving a copy.
+                    let name = if !redacted
+                        && !unredacted
+                        && doc_path.as_deref().is_some_and(|p| std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.permissions().readonly()))
+                    {
+                        format!("{}-copy.pdf", &name[..name.len() - 4])
+                    } else {
+                        name
+                    };
                     let dialog = rfd::AsyncFileDialog::new().add_filter_any_case("PDF", &["pdf"]).set_file_name(name);
                     let dialog = in_document_folder(dialog, doc_path.as_deref());
                     // The bytes are taken once the user has chosen, so edits made meanwhile are saved too.
@@ -189,20 +197,14 @@ impl PdfCraftApp {
             self.dialog = Some(crate::Dialog::OverwriteChanged);
             return false;
         }
-        let saved = self.save_doc_to(id, dest, target);
-        if saved {
-            after(self);
-        }
-        saved
+        self.save_doc_to(id, dest, target, after)
     }
 
     /// The dialog's Save anyway: write over the changed file.
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn overwrite_changed_file(&mut self) {
         let Some(p) = self.pending_overwrite.take() else { return };
-        if self.save_doc_to(p.id, &p.dest, p.target) {
-            (p.after)(self);
-        }
+        self.save_doc_to(p.id, &p.dest, p.target, p.after);
     }
 
     /// The dialog's Save as…: leave the file on disk as it is and ask where to put this version.
@@ -274,7 +276,7 @@ impl PdfCraftApp {
 
     /// Write document `id` to `dest` and make it the document's file. Returns `true` if written.
     #[cfg(not(target_arch = "wasm32"))]
-    fn save_doc_to(&mut self, id: pdfcraft_engine::DocId, dest: &str, target: SaveTarget) -> bool {
+    fn save_doc_to(&mut self, id: pdfcraft_engine::DocId, dest: &str, target: SaveTarget, after: Box<dyn FnOnce(&mut Self) + Send>) -> bool {
         // Save As answers on a later frame: commit what was typed meanwhile, too (#166), even
         // if another tab is active by then.
         if !self.commit_typing_in(id) || !self.flatten_fill_sign_for_save(id) {
@@ -304,6 +306,11 @@ impl PdfCraftApp {
             }
         };
         if let Err(e) = write_atomically(dest, &bytes) {
+            if e.get_ref().is_some_and(|cause| cause.is::<pdfcraft_platform::staging::ReadOnlyDestination>()) {
+                self.pending_overwrite = Some(PendingOverwrite { id, dest: dest.to_string(), target, after });
+                self.dialog = Some(crate::Dialog::SaveReadOnly);
+                return false;
+            }
             self.notify_fmt("Couldn't save {name}: {e}", &[("name", dest), ("e", &e.to_string())]);
             return false;
         }
@@ -329,6 +336,7 @@ impl PdfCraftApp {
                 self.notify_fmt("Saved {name}", &[("name", &short_name(dest))]);
                 #[cfg(target_os = "macos")]
                 crate::macos_association::repair(std::path::Path::new(dest));
+                after(self);
                 true
             }
             Err(e) => {

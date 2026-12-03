@@ -338,6 +338,10 @@ fn dialog_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, dialog: Dialog, req: &m
                 return false;
             }
         }
+        Dialog::SaveReadOnly => {
+            dialog_save_read_only(ui, req);
+            return false;
+        }
         Dialog::Print => {
             if !dialog_print(ui, app, req) {
                 return false;
@@ -1420,6 +1424,23 @@ fn dialog_overwrite_changed(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut 
     false
 }
 
+/// Keep the editor open and use its usual Save As flow to save current edits.
+fn dialog_save_read_only(ui: &mut egui::Ui, req: &mut Pending) {
+    ui.label(egui::RichText::new(tl!("Read-only file")).font(theme::semibold(18.0)));
+    ui.add_space(8.0);
+    ui.label(tl!("The destination is read-only. Any unsaved changes are still open. Use Save As to keep them in a new PDF."));
+    ui.add_space(12.0);
+    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+        if widgets::pill_button(ui, tl!("Save as…"), true).clicked() {
+            req.overwrite_elsewhere = true;
+            req.close = true;
+        }
+        if widgets::pill_button(ui, tl!("Cancel"), false).clicked() {
+            req.close = true;
+        }
+    });
+}
+
 /// `Dialog::Print` content. Returns `false` when it has its own buttons and no footer is wanted.
 fn dialog_print(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending) -> bool {
     let t = Tokens::get(ui.ctx());
@@ -1933,7 +1954,11 @@ fn finish_requests(app: &mut PdfCraftApp, dialog: Dialog, modal_closed: bool, re
     let _ = (req.overwrite_now, req.overwrite_elsewhere);
     // Cancelled or dismissed: the save is dropped.
     #[cfg(not(target_arch = "wasm32"))]
-    if dialog == Dialog::OverwriteChanged && (modal_closed || req.close) {
+    if matches!(dialog, Dialog::OverwriteChanged | Dialog::SaveReadOnly)
+        && (modal_closed || req.close)
+        && !req.overwrite_now
+        && !req.overwrite_elsewhere
+    {
         app.pending_overwrite = None;
     }
     if let Some(lock) = req.lock_answer {

@@ -553,7 +553,22 @@ pub fn key_name(s: &str) -> &str {
 
 /// Translate an English UI string; unknown strings come back unchanged.
 pub fn tr(lang: Lang, s: &str) -> &str {
-    lang.i18n().t(lang.lang, s)
+    let translated = lang.i18n().t(lang.lang, s);
+    if translated != s {
+        return translated;
+    }
+    // The corporate save prompt ships without waiting for a new upstream catalog pin.
+    match (lang.code(), s) {
+        ("zh-hans", "Read-only file") => "文件为只读",
+        ("zh-hant", "Read-only file") => "檔案為唯讀",
+        ("zh-hans", "The destination is read-only. Any unsaved changes are still open. Use Save As to keep them in a new PDF.") => {
+            "无法覆盖只读文件。未保存的修改仍保留在当前窗口，请点击「另存为」将修改保存到新的 PDF。"
+        }
+        ("zh-hant", "The destination is read-only. Any unsaved changes are still open. Use Save As to keep them in a new PDF.") => {
+            "無法覆寫唯讀檔案。未儲存的修改仍保留在目前視窗，請點選「另存新檔」將修改儲存到新的 PDF。"
+        }
+        _ => translated,
+    }
 }
 
 /// How the layers below say their own sentences in the current language.

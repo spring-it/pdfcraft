@@ -326,6 +326,45 @@ fn saving_over_a_file_changed_by_something_else_asks_first() {
     assert!(h.state_mut().save_active(SaveTarget::InPlace), "written at once");
 }
 
+/// Saving a read-only PDF offers a save-copy action, not a terminal error.
+#[test]
+fn saving_read_only_pdf_offers_save_as_without_losing_edits() {
+    let original = fixture(2);
+    let file = TempPdf::new("readonly-save-as", &original);
+    let mut h = harness(&file.path);
+    rotate_first_page(&mut h);
+    let original_permissions = std::fs::metadata(&file.path).unwrap().permissions();
+    let mut readonly = original_permissions.clone();
+    readonly.set_readonly(true);
+    std::fs::set_permissions(&file.path, readonly).unwrap();
+
+    assert!(!h.state_mut().save_active(SaveTarget::InPlace));
+    h.run_steps(2);
+    h.get_by_label("Read-only file");
+    h.get_by_label_contains("Any unsaved changes are still open");
+    h.get_by_label("Cancel").click();
+    h.run_steps(2);
+    assert!(h.state().pending_overwrite.is_none() && dirty(&h));
+    assert_eq!(std::fs::read(&file.path).unwrap(), original);
+
+    assert!(!h.state_mut().save_active(SaveTarget::InPlace));
+    h.run_steps(2);
+    let copy = file.dir.join("thesis-copy.pdf");
+    h.state_mut().save_override = Some(copy.to_string_lossy().into_owned());
+    h.get_by_label("Save as…").click();
+    h.run_steps(3);
+    assert!(!dirty(&h), "the current edits are saved to the copy");
+    assert_eq!(std::fs::read(&file.path).unwrap(), original);
+    assert!(std::fs::metadata(&file.path).unwrap().permissions().readonly());
+    let copy_bytes = std::fs::read(&copy).unwrap();
+    assert_ne!(copy_bytes, original);
+    let id = h.state().views[0].id;
+    let doc = h.state().session.get(id).unwrap();
+    assert_eq!(doc.path.as_deref(), copy.to_str());
+    assert_eq!(doc.saved_bytes().as_slice(), copy_bytes.as_slice());
+    std::fs::set_permissions(&file.path, original_permissions).unwrap();
+}
+
 /// With the watcher off nothing notices the change until Save looks at the file.
 #[test]
 fn saving_checks_the_file_with_the_watcher_off_too() {

@@ -128,6 +128,18 @@ pub fn staging_suffixes() -> impl Iterator<Item = u64> {
     (0u64..).map(move |i| state.hash_one(i))
 }
 
+/// An atomic save was refused because its destination has the filesystem read-only attribute.
+#[derive(Debug)]
+pub struct ReadOnlyDestination;
+
+impl std::fmt::Display for ReadOnlyDestination {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("the file is read-only; save a copy with Save As")
+    }
+}
+
+impl std::error::Error for ReadOnlyDestination {}
+
 /// Write `bytes` to `path` through a staging file beside it (see [`create_staging`]; `form`
 /// names it as the caller always has), flushed to the disk and then renamed over the target: a
 /// crash, a full disk or a refused flush never leaves a half-written file where a good one was,
@@ -160,7 +172,7 @@ pub fn write_atomically_with(
     // ignores the target's permissions: the file would be overwritten without a word, and come
     // out writable (#2658).
     if std::fs::metadata(path).is_ok_and(|m| m.is_file() && m.permissions().readonly()) {
-        return Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, "the file is read-only; save a copy with Save As"));
+        return Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, ReadOnlyDestination));
     }
     let dir = path.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
     let name = path.file_name().and_then(std::ffi::OsStr::to_str).unwrap_or("save");

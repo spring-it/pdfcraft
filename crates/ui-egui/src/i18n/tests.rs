@@ -1640,3 +1640,16 @@ fn image_paste_and_home_notifications_are_translated() {
         }
     }
 }
+
+#[test]
+fn read_only_save_prompt_uses_chinese_copy_and_action() {
+    needs_catalogs!();
+    let message = "The destination is read-only. Any unsaved changes are still open. Use Save As to keep them in a new PDF.";
+    for (locale, title, action) in [("zh-hans", "文件为只读", "另存为"), ("zh-hant", "檔案為唯讀", "另存新檔")] {
+        let lang = Lang::from_code(locale).unwrap();
+        assert_eq!(tr(lang, "Read-only file"), title);
+        assert!(tr(lang, message).contains(action));
+        assert!(tr(lang, "Save as…").starts_with(action));
+    }
+    assert_eq!(tr(Lang::EN, message), message);
+}
